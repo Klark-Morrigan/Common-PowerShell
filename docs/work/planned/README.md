@@ -17,4 +17,4 @@ A plan whose steps have all landed moves, file and row, to [landed](../landed/RE
 
 | Landed | Steps | Plan | Depends on | Why |
 | -----: | ----: | --- | --- | --- |
-|   none |  none | [PowerShell Complexity Gate](116-powershell-complexity-gate.md) | none | The shared CI measures no function's complexity |
+|      0 |     4 | [PowerShell Complexity Gate](116-powershell-complexity-gate.md) | none | The shared CI measures no function's complexity |
