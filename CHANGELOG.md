@@ -15,6 +15,7 @@ history and the tag list.
 ## [9.3.0] - 2026-07-07
 
 ### Added
+
 - `Export-PhaseTimingTreeIfRequested` - the self-guarding opt-in wrapper over
   `Export-PhaseTimingTree`. Reads the output-path environment variable (default
   `TIMING_TREE_OUTPUT_PATH`, overridable via `-EnvVariableName`) and delegates
@@ -31,6 +32,7 @@ history and the tag list.
 ## [9.2.0] - 2026-07-07
 
 ### Added
+
 - `Export-PhaseTimingTree` - the export counterpart of the 2-level
   `Write-PhaseTimingReport` compat shim. Serialises the module-private default
   context (`$script:DefaultPhaseTimingTree`, the tree the phase/sub-step shims
@@ -46,6 +48,7 @@ history and the tag list.
 ## [9.1.0] - 2026-07-06
 
 ### Added
+
 - Timing-tree framework (`New-TimingSpanTree`, `Initialize-TimingSpanTree`,
   `Measure-TimingSpan`, `Add-TimingSpanDuration`) - an arbitrary-depth,
   context-owned nested span model with by-name accumulation and sticky-Failed
@@ -81,6 +84,7 @@ history and the tag list.
 ## [9.0.1] - 2026-06-17
 
 ### Fixed
+
 - `Invoke-ModuleInstall` now imports the target module with `-Global`. Because
   the function is itself a module export, a plain `Import-Module` placed the
   installed module's commands in this module's session state rather than the
@@ -93,11 +97,13 @@ history and the tag list.
 ## [9.0.0] - 2026-06-17
 
 ### Changed
+
 - Major version bump; no functional changes (version realignment).
 
 ## [8.1.0] - 2026-06-14
 
 ### Added
+
 - `Invoke-WithExitCodeRetry` - exit-code counterpart to `Invoke-WithRetry`
   for native commands (`netsh`, `git`, `docker`, `wsl`, ...) that signal
   failure through `$LASTEXITCODE` instead of a thrown exception. Reuses the

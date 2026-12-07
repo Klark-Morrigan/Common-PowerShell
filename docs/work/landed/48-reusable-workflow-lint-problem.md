@@ -1,6 +1,7 @@
 # Problem - Reusable workflow lint across PS and .NET CI
 
 ## Index
+
 - [Context](#context)
 - [Scope](#scope)
 - [Out of scope](#out-of-scope)
@@ -10,6 +11,7 @@
 - [See also](#see-also)
 
 ## Context
+
 GitHub Actions workflow YAML is untyped: a typo in a step ID, a
 missing required input, a wrong expression syntax (`${{}}` vs `$()`)
 or a reference to an undefined needs-output only surfaces at runtime,
@@ -20,6 +22,7 @@ these statically. It is already present locally
 threshold gate step. Nothing in the org runs it automatically yet.
 
 ## Scope
+
 - One reusable composite action `lint-workflows` in
   `Common-PowerShell/.github/actions/` that runs `actionlint`
   against the caller repo's `.github/workflows/`.
@@ -37,6 +40,7 @@ threshold gate step. Nothing in the org runs it automatically yet.
   - `Common-DotNet/.github/workflows/ci-dotnet.yml`
 
 ## Out of scope
+
 - Non-CI reusable workflows (`publish.yml`, `release.yml`, `tag.yml`).
   These run on tag/release events where failing on a lint regression
   has more downside than upside; revisit separately.
@@ -54,6 +58,7 @@ threshold gate step. Nothing in the org runs it automatically yet.
   path is image-baked and not affected.
 
 ## Constraints
+
 - **Runner heterogeneity:** PS CI uses GitHub-hosted runners
   (Windows + Ubuntu). .NET CI uses self-hosted Ubuntu VMs. The
   action must work on all three without per-workflow branching.
@@ -78,6 +83,7 @@ threshold gate step. Nothing in the org runs it automatically yet.
   variable is the only knob.
 
 ## Done criteria
+
 - `lint-workflows` action exists in Common-PowerShell, with tests
   that validate both the PATH-hit and download paths against a
   fixture workflow directory containing a known-bad workflow.
@@ -94,6 +100,7 @@ threshold gate step. Nothing in the org runs it automatically yet.
   pinned to that SHA, not `@master`).
 
 ## For laymen
+
 We have GitHub Actions YAML files that automate builds and tests
 across many repos. These YAMLs are easy to break in ways that only
 fail later, sometimes silently. A free tool called `actionlint`
@@ -103,6 +110,7 @@ first step, so a broken workflow fails fast with a clear error
 instead of producing a confusing failure halfway through.
 
 ## See also
+
 - [plan.md](48-reusable-workflow-lint-plan.md)
 - [Common-DotNet ci-dotnet.yml](../../../../Common-DotNet/.github/workflows/ci-dotnet.yml)
 - [Install-Jdk.ps1 pattern](../../../../../Infrastructure-Vm-Provisioner/hyper-v/ubuntu/up/post/Install-Jdk.ps1)

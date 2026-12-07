@@ -96,6 +96,7 @@ an imported child tree coexist in one process without clobbering shared
 state - the current global-variable design cannot.
 
 **Tests** (`Common.PowerShell.Tests`, unit):
+
 - span nesting to 3+ levels places nodes under the correct parent;
 - repeated `Measure-TimingSpan` of the same name accumulates elapsed and
   keeps one node;
@@ -136,8 +137,8 @@ hands its timings to the parent. Import must be defensive so a crashed
 child never fails the parent's own report.
 
 **Tests** (unit): round-trip (export then import equals original within
-numeric tolerance); schema-version field present; malformed JSON -> `$null`
-+ warning, no throw; missing file -> `$null`, no throw.
+numeric tolerance); schema-version field present; malformed JSON -> `$null` +
+warning, no throw; missing file -> `$null`, no throw.
 
 ```mermaid
 flowchart LR

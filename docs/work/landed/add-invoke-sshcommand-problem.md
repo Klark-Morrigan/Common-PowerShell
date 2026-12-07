@@ -10,8 +10,8 @@
 
 ## What is changing
 
-`Invoke-RemoteCommand` - a thin wrapper around SSH.NET's `SshClient.RunCommand()`
-- currently lives in `Infrastructure-Vm-Users/hyper-v/ubuntu/common.ps1`. It will
+`Invoke-RemoteCommand` - a thin wrapper around SSH.NET's `SshClient.RunCommand()` -
+currently lives in `Infrastructure-Vm-Users/hyper-v/ubuntu/common.ps1`. It will
 be moved into this module as a first-class exported function and renamed to
 `Invoke-SshClientCommand` to make the transport explicit.
 

@@ -3,11 +3,12 @@
 See [problem.md](extract-infrastructure-github-problem.md) for context.
 
 ## Index
+
 - [Step 1 - Infrastructure.GitHub repo scaffold](#step-1---infrastructuregithub-repo-scaffold)
 - [Step 2 - Populate Infrastructure.GitHub with the five functions](#step-2---populate-infrastructuregithub-with-the-five-functions)
 - [Step 3 - Update Infrastructure-E2E](#step-3---update-infrastructure-e2e)
 - [Step 4 - Update Infrastructure-GitHubRunners](#step-4---update-infrastructure-githubrunners)
-- [Step 5 - Remove GitHub functions from Common.PowerShell](#step-5---remove-github-functions-from-infrastructurecommon)
+- [Step 5 - Remove GitHub functions from Common.PowerShell](#step-5---remove-github-functions-from-commonpowershell)
 
 ---
 
@@ -22,7 +23,7 @@ conventions as `Common.PowerShell`. CI workflows delegate to Common's
 reusable workflows; manual test runners delegate to Common scripts via a
 `.ci-common` checkout (same pattern used by other consumer repos).
 
-```
+```text
 Infrastructure.GitHub/
   Infrastructure.GitHub/
     Infrastructure.GitHub.psd1      # ModuleVersion 0.0.0, no RequiredModules
@@ -66,6 +67,7 @@ jobs:
 
 `release.yml` follows Secrets' `release.yml` pattern exactly, with two
 substitutions:
+
 - path trigger: `Infrastructure.GitHub/Infrastructure.GitHub.psd1`
 - `psd1` / `module-path` arguments pointing to `Infrastructure.GitHub`
 
@@ -113,6 +115,7 @@ published yet - that happens in Step 2.
 
 **Tests**: Common's `Module.Tests.ps1` runs automatically via `.ci-common` - no
 local copy needed. With `Public/` empty it trivially passes:
+
 - All `Public\*.ps1` files appear in `FunctionsToExport`.
 - All `Public\*.ps1` files are dot-sourced in the psm1.
 - All `Public\*.ps1` files appear in `Export-ModuleMember`.
@@ -166,6 +169,7 @@ published to PSGallery.
 same functions temporarily; consumers resolve whichever they have installed.
 
 **Tests** (in Infrastructure.GitHub - identical assertions to Common originals):
+
 - `Tests/Invoke-GitHubApi.Tests.ps1`
 - `Tests/Get-GitHubAppToken.Tests.ps1`
 - `Tests/Get-PendingDeployment.Tests.ps1`
@@ -199,11 +203,13 @@ working at every commit.
 **What**: Changes in `Infrastructure-E2E`.
 
 ### `Initialize-E2EEnvironment.ps1`
+
 Add `Invoke-ModuleInstall -ModuleName 'Infrastructure.GitHub' -MinimumVersion '0.1.0'`
 after the existing `Common.PowerShell` install. No other changes - all
 call sites (`Invoke-GitHubApi`, `Get-GitHubAppToken`, etc.) remain identical.
 
 ### `Invoke-RunnerTarballPrefetch.ps1`
+
 No change to the function body. The `Invoke-RunnerTarballEnsure` call resolves
 from Infrastructure.GitHub once that module is installed.
 
@@ -233,10 +239,12 @@ after E2E to reduce risk - E2E failures are non-production.
 **What**: Changes in `Infrastructure-GitHubRunners`.
 
 ### `register-runners.ps1`
+
 Add `Invoke-ModuleInstall -ModuleName 'Infrastructure.GitHub' -MinimumVersion '0.1.0'`
 after the existing `Common.PowerShell` install block.
 
 ### `deregister-runners.ps1`
+
 Same addition if it installs Common.PowerShell (check and mirror).
 
 No call-site changes in any dot-sourced helper - `Invoke-GitHubApi`,
@@ -273,6 +281,7 @@ removal.
 **What**: Changes in `Common.PowerShell`.
 
 Remove from `Common.PowerShell/`:
+
 - `Public/Invoke-GitHubApi.ps1`
 - `Public/Get-GitHubAppToken.ps1`
 - `Public/Get-PendingDeployment.ps1`
@@ -280,6 +289,7 @@ Remove from `Common.PowerShell/`:
 - `Public/Invoke-RunnerTarballEnsure.ps1`
 
 Remove from `Tests/`:
+
 - `Invoke-GitHubApi.Tests.ps1`
 - `Get-GitHubAppToken.Tests.ps1`
 - `Get-PendingDeployment.Tests.ps1`
@@ -287,10 +297,12 @@ Remove from `Tests/`:
 - `Invoke-RunnerTarballEnsure.Tests.ps1`
 
 Update `Common.PowerShell.psd1`:
+
 - Remove the five names from `FunctionsToExport`.
 - Bump `ModuleVersion` to next minor (e.g. `2.4.0`).
 
 Update `Common.PowerShell.psm1`:
+
 - Remove the five dot-source lines.
 - Remove the five names from `Export-ModuleMember`.
 - Remove the five entries from the description block.

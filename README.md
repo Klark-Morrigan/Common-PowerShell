@@ -56,6 +56,7 @@ are grouped on disk by concern; the retry family lives under
 `Public/Retry/`.
 
 **Top-level utilities**
+
 - **`Assert-RequiredProperties`** - validates that a PSCustomObject has all
   required properties present and non-empty; collects every violation before
   throwing so the consumer sees the full picture in one run.
@@ -823,7 +824,7 @@ must be a sibling checkout (`..\Common-Automation`):
 
 ## Repo structure
 
-```
+```text
 Common-PowerShell/
 |- Common.PowerShell/
 |  |- Private/                          # Module-internal helpers (not exported); mirrors Public\ layout

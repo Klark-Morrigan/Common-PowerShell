@@ -1,6 +1,7 @@
 # Problem: Common.PowerShell contains GitHub-specific functions
 
 ## Index
+
 - [Context](#context)
 - [Problems with the current approach](#problems-with-the-current-approach)
 - [What we want instead](#what-we-want-instead)
@@ -76,7 +77,7 @@ module depends on the other - the dependency graph stays flat.
 
 Consumer repos install whichever modules they need:
 
-```
+```text
 PSGallery
   Common.PowerShell   (SSH, file server, generic utilities)
   Infrastructure.GitHub   (GitHub API, auth, deployments, runner binary)
@@ -93,15 +94,18 @@ Infrastructure-GitHubRunners
 ## Scope
 
 **Infrastructure.GitHub** (new repo + PSGallery package):
+
 - Receives the five GitHub-specific functions moved out of Common.
 - Gets its own CI/CD pipeline, versioning, and test suite.
 - No `RequiredModules` dependency on Common.
 
 **Common.PowerShell** (this repo):
+
 - Removes the five GitHub-specific functions.
 - Version bumped; consumers that used them update their `Install-Module` calls.
 
 **Consumer repos** (Infrastructure-E2E, Infrastructure-GitHubRunners):
+
 - Add `Install-Module Infrastructure.GitHub` alongside the existing
   `Install-Module Common.PowerShell`.
 - No functional changes - call sites are identical.

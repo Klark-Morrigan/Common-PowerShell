@@ -1,6 +1,7 @@
 # Problem: retry logic is duplicated and not composable
 
 ## Index
+
 - [Context](#context)
 - [Problems with the current approach](#problems-with-the-current-approach)
 - [What we want instead](#what-we-want-instead)
@@ -59,7 +60,7 @@ A single generic primitive in `Common.PowerShell`, paired with
 hashtable-based strategy factories that supply the classifier and the
 backoff curve:
 
-```
+```text
 Common.PowerShell/Public/Retry/
   Invoke-WithRetry.ps1                         (NEW) generic loop
   Invoke-WithNetworkRetry.ps1                  (REMOVED, see Step 4)
@@ -107,6 +108,7 @@ the consumer bumps its `Common.PowerShell` minimum version).
 ## Scope
 
 **Common.PowerShell** (this repo):
+
 - New `Invoke-WithRetry` generic primitive consuming hashtable strategies.
 - New retry-strategy factories (`New-TransientNetworkRetryStrategy`,
   `New-FileLockRetryStrategy`).
@@ -119,6 +121,7 @@ the consumer bumps its `Common.PowerShell` minimum version).
   change.
 
 **Infrastructure-Vm-Provisioner** (consumer):
+
 - `Remove-ItemWithRetry` deleted from
   [`remove-vm.ps1`](../../../../../Infrastructure-Vm-Provisioner/hyper-v/ubuntu/down/vm/remove-vm.ps1);
   call site uses `Invoke-WithRetry` with `New-FileLockRetryStrategy`.
@@ -128,6 +131,7 @@ the consumer bumps its `Common.PowerShell` minimum version).
   install step.
 
 **Out of scope** (deliberately):
+
 - Jitter, deadline budgets, circuit-breaker logic. Plain exponential backoff
   with a cap is enough for the two known cases; richer policies can be added
   later without breaking the surface.
