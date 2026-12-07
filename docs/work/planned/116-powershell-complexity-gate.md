@@ -1,5 +1,7 @@
 # PowerShell Complexity Gate
 
+[Issue 116](https://github.com/Klark-Morrigan/Common-PowerShell/issues/116)
+
 - [Problem](#problem)
 
 ## Problem
