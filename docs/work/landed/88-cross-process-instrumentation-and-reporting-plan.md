@@ -1,6 +1,6 @@
 # Feature 88 - Implementation plan
 
-Design and rationale live in [problem.md](problem.md). This file lists the
+Design and rationale live in [problem.md](88-cross-process-instrumentation-and-reporting-problem.md). This file lists the
 ordered, committable steps only. Steps do not repeat context already in
 `problem.md`; they link to it.
 
@@ -56,7 +56,7 @@ ordered, committable steps only. Steps do not repeat context already in
 ## Section A - Shared N-level primitive (Common.PowerShell)
 
 The generalisation of the existing 2-level framework (see
-[Current state](problem.md#current-state)) into an arbitrary-depth nested
+[Current state](88-cross-process-instrumentation-and-reporting-problem.md#current-state)) into an arbitrary-depth nested
 tree, living in `Common.PowerShell/Common.PowerShell/Public/`.
 
 ### A1. Nested-tree core model + accumulation
@@ -90,7 +90,7 @@ manifest-wiring convention, this step also exports the four verbs; the
 version gate is A5.
 
 **Why.** Arbitrary depth is the core requirement
-([What we want](problem.md#what-we-want)); everything else builds on this
+([What we want](88-cross-process-instrumentation-and-reporting-problem.md#what-we-want)); everything else builds on this
 model. A context object (not a `$script:` global) lets the E2E parent and
 an imported child tree coexist in one process without clobbering shared
 state - the current global-variable design cannot.
@@ -124,14 +124,14 @@ flowchart TD
 
 - `Export-TimingSpanTree -Tree <ctx> -Path <file>` - serialise the tree to
   the versioned nested-JSON shape from
-  [Artifact shape decision](problem.md#artifact-shape-decision)
+  [Artifact shape decision](88-cross-process-instrumentation-and-reporting-problem.md#artifact-shape-decision)
   (`schema: e2e-timing/v1`, `root.children[]`, invariant-culture numbers).
 - `Import-TimingSpanTree -Path <file>` - parse a child's export back into a
   node subtree, tolerating a missing or malformed file (returns `$null`
   with a warning; never throws).
 
 **Why.** The process boundary is the central problem
-([Motivation](problem.md#motivation)); a serialised tree is how a child
+([Motivation](88-cross-process-instrumentation-and-reporting-problem.md#motivation)); a serialised tree is how a child
 hands its timings to the parent. Import must be defensive so a crashed
 child never fails the parent's own report.
 
@@ -155,7 +155,7 @@ report: per node its `[OK]/[FAILED]/[SKIPPED]` tag, elapsed (invariant
 existing `Write-PhaseTimingReport` so it reads consistently.
 
 **Why.** The console report is the primary deliverable
-([What we want](problem.md#what-we-want)); it must handle arbitrary depth
+([What we want](88-cross-process-instrumentation-and-reporting-problem.md#what-we-want)); it must handle arbitrary depth
 and the merged (multi-source) tree, which the 2-level renderer cannot.
 
 **Tests** (unit): a hand-built 4-level tree renders with correct indent and
@@ -200,7 +200,7 @@ for both renderers, extracted to `Private/Timing/Format-TimingSpanElapsed` and
 `Private/Timing/Get-TimingSpanStatusTag`.
 
 **Why.** Behaviour-preserving migration
-([Constraints](problem.md#constraints-and-non-goals)): `provision.ps1` and
+([Constraints](88-cross-process-instrumentation-and-reporting-problem.md#constraints-and-non-goals)): `provision.ps1` and
 its Pester suite must not change behaviour, and B1 requires the same console
 report. Shimming, rather than rewriting call sites, keeps this step small and
 low-risk and gives one framework under the hood.
@@ -252,7 +252,7 @@ no-op; the version + CHANGELOG promotion is what satisfies the release gate.
 `release.yml` / `release-tail.yml` fails a `ModuleVersion` bump without a
 matching CHANGELOG promotion, and consumers pinning an older version cannot
 resolve the new functions
-([Constraints](problem.md#constraints-and-non-goals)).
+([Constraints](88-cross-process-instrumentation-and-reporting-problem.md#constraints-and-non-goals)).
 
 **Tests**: assert-changelog-version gate green; a smoke import in a clean
 session resolves the new functions against the pinned version. (`Module.Tests`
@@ -270,7 +270,7 @@ flowchart LR
 
 The provisioner's SSOT migration onto the shared module. Independent of the
 E2E work and the first live exercise of the A4 shims, so it lands ahead of
-Section C ([sequencing rationale](problem.md#resolved-decisions)).
+Section C ([sequencing rationale](88-cross-process-instrumentation-and-reporting-problem.md#resolved-decisions)).
 
 ### B1. Consume the shared module (drop local timing copies)
 
@@ -302,7 +302,7 @@ ships complete with each shell-out part as a single opaque span and the
 Section D emitters later deepen parts that already render. This gets the
 deliverable - the report and rolling artifact - out first and validates the
 schema against a real orchestration
-([sequencing rationale](problem.md#resolved-decisions)).
+([sequencing rationale](88-cross-process-instrumentation-and-reporting-problem.md#resolved-decisions)).
 
 ### C1. Instrument the runner-lifecycle tree
 
@@ -315,7 +315,7 @@ as one span here; C2 grafts their internals once the Section D emitters
 export them.
 
 **Why.** This produces the phase/part breakdown that is the whole point
-([Summary](problem.md#summary)).
+([Summary](88-cross-process-instrumentation-and-reporting-problem.md#summary)).
 
 **Tests** (unit, with the shell-outs mocked): a full mocked run yields a
 tree whose phase and part node names match the expected orchestration
@@ -345,7 +345,7 @@ state until the Section D emitters land, so this step is correct on its own
 and each part deepens as its emitter ships.
 
 **Why.** This is the "full depth" join
-([What we want](problem.md#what-we-want)) - it turns an opaque 8-minute
+([What we want](88-cross-process-instrumentation-and-reporting-problem.md#what-we-want)) - it turns an opaque 8-minute
 "provisioning Phase 1" into its VM-boot / JDK-install / wait-for-SSH
 breakdown.
 
@@ -373,10 +373,10 @@ console block, then `Export-TimingSpanTree` to
 `<diagnostics-root>/timing/<timestamp>.json`, then
 `Limit-RetainedItem -Directory <...>/timing -Filter '*.json' -MaxItems N
 -FileOnly` to prune old artifacts. See
-[artifact location](problem.md#resolved-decisions).
+[artifact location](88-cross-process-instrumentation-and-reporting-problem.md#resolved-decisions).
 
 **Why.** Delivers the on-failure-too report and the rolling machine-
-readable artifact ([What we want](problem.md#what-we-want)); retention
+readable artifact ([What we want](88-cross-process-instrumentation-and-reporting-problem.md#what-we-want)); retention
 reuses the existing `Limit-RetainedItem` rather than a new pruner.
 
 **Tests** (unit): report emitted on both success and failure paths; JSON
@@ -458,7 +458,7 @@ way so a partial run still emits its artifact when the opt-in is set. When unset
 behaviour is unchanged (console report only). Neutral variable name; the script
 does not know who consumes it. Raise the provisioner's `Common.PowerShell`
 minimum-version floor to the release D1-A shipped in, so the import resolves the
-new shim. See [cross-process handoff](problem.md#resolved-decisions).
+new shim. See [cross-process handoff](88-cross-process-instrumentation-and-reporting-problem.md#resolved-decisions).
 
 **Why.** This is the child half of the process-boundary bridge whose parent
 half (C2) already imports and grafts; it is what finally populates the
@@ -497,7 +497,7 @@ E2E-unaware, per memory).
 `create-users.ps1` - the third child of the same tier as provision (D1-B) and
 runners (D3), not the bash `create-users.sh` (that is the Ansible path, timed
 by E1). Without this the users part stays a single opaque span after C2 grafts
-its empty subtree ([What we want](problem.md#what-we-want)).
+its empty subtree ([What we want](88-cross-process-instrumentation-and-reporting-problem.md#what-we-want)).
 
 **Tests** (unit): stages recorded under the expected names; export written
 when the env var is set; unset path unchanged.
@@ -607,7 +607,7 @@ resolution + SSH-probe + session-lifecycle flow drift silently - a fix to one
 (a probe timeout, a KVP-discovery tweak, a `Dispose`-ordering correction) is
 easy to forget in the other, and D2's timing scaffolding widened the copied
 region until duplication is the dominant cost of both files
-([constraints](problem.md#constraints-and-non-goals): one framework, not
+([constraints](88-cross-process-instrumentation-and-reporting-problem.md#constraints-and-non-goals): one framework, not
 parallel copies). Extraction also creates a mockable function seam: the entry
 scripts are AST-only tested because their top-level side effects cannot be
 dot-sourced, but a helper function CAN be dot-sourced with `Get-Secret` /
@@ -655,7 +655,7 @@ flowchart TD
 hand-written here), pinning the release that shipped it.
 
 **Why.** Runner registration is a distinct phase of the E2E run and a
-plausible time sink ([What we want](problem.md#what-we-want)); without this
+plausible time sink ([What we want](88-cross-process-instrumentation-and-reporting-problem.md#what-we-want)); without this
 it stays an opaque single part.
 
 **Tests** (unit): stages recorded under the expected names; export written
@@ -695,7 +695,7 @@ reachable/unreachable/force with no session for unreachable VMs), so only the
 opening and the timing envelope are genuinely shared - not a per-VM call.
 
 **Why.** SSOT: two verbatim copies of a two-vault read + router-resolution flow
-drift silently ([constraints](problem.md#constraints-and-non-goals): one
+drift silently ([constraints](88-cross-process-instrumentation-and-reporting-problem.md#constraints-and-non-goals): one
 framework, not parallel copies). D3's timing scaffolding widened the copied
 region until duplication was the dominant cost of both files. Extraction also
 creates a mockable function seam: the entry scripts are AST-only tested (their
@@ -742,7 +742,7 @@ flowchart TD
 to `TIMING_TREE_OUTPUT_PATH`. Wire it into `register-runners.sh`,
 `provision-toolchains.sh`, and `create-users.sh` so the ansible-flow parts
 gain sub-step depth instead of being a single part. Sequenced last per the
-[PowerShell-first decision](problem.md#resolved-decisions).
+[PowerShell-first decision](88-cross-process-instrumentation-and-reporting-problem.md#resolved-decisions).
 
 **Why.** Completes full depth for the ansible flows; deferred so the
 PowerShell breakdown ships first and proves the schema.
@@ -817,7 +817,7 @@ is added, so a normal run is unchanged.
 
 **Why.** A Windows environment variable is invisible inside `wsl -- ...` unless
 named in `WSLENV`, and a path value is unusable there without `/p`
-([cross-process handoff](problem.md#resolved-decisions)). This is the missing
+([cross-process handoff](88-cross-process-instrumentation-and-reporting-problem.md#resolved-decisions)). This is the missing
 link that makes the E1 emitters actually reach: `register-runners.sh` and
 `create-users.sh` (single-child parts) begin exporting into the graft
 immediately, and `provision-toolchains.sh` lands in the E2-provided sub-span.

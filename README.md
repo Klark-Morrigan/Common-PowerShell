@@ -921,8 +921,9 @@ Common-PowerShell/
 |     |- ci-bash.yml                      #   Consumer wrapper -> Common-Automation ci-bash (shellchecks scripts\ shims)
 |     `- ci-yaml.yml                      #   Consumer wrapper -> Common-Automation ci-yaml (actionlint/yamllint/...)
 |- docs/
-|  `- dev/
-|     `- implementation/                # Per-feature problem.md + plan.md
+|  `- work/
+|     |- planned/                       # One plan per feature, in build order in its README.md
+|     `- landed/                        # Plans whose every step has landed, indexed in its README.md
 |- scripts/                  # User-facing entry-point scripts
 |  |- Install.ps1            # Installs from source for local development
 |  |- Publish.ps1            # Publishes to PSGallery (called by publish.yml)

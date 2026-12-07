@@ -9,7 +9,7 @@
   - [4. Consumer repo wrappers](#4-consumer-repo-wrappers)
   - [5. Manual runner scripts](#5-manual-runner-scripts)
 
-See [problem.md](problem.md) for context.
+See [problem.md](integration-tests-targeting-docker-via-ssh-problem.md) for context.
 
 ---
 

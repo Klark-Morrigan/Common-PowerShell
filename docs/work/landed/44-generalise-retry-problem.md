@@ -78,7 +78,7 @@ large enough to warrant grouping, and it is subdivided by strategy
 category (`TransientErrorStrategies/`, `BackoffStrategies/`) so neither
 folder grows past a handful of files. Loop entry points stay at the
 `Retry/` root because they consume strategies rather than being one. See
-[plan.md](plan.md#folder-layout) for the convention.
+[plan.md](44-generalise-retry-plan.md#folder-layout) for the convention.
 
 `Invoke-WithRetry` accepts a `[hashtable[]] -RetryStrategy` (OR-composed
 classifiers, each shaped `@{ Name; ShouldRetry }`) and a single
@@ -90,7 +90,7 @@ blips and file locks when the operation legitimately touches both.
 
 Strategy hashtables are deliberate: no PowerShell `class`es, so factories
 compose cleanly across modules, serialise trivially in tests, and require
-no type-import dance for consumers. See [plan.md](plan.md#strategy-shape)
+no type-import dance for consumers. See [plan.md](44-generalise-retry-plan.md#strategy-shape)
 for the exact contract.
 
 `Invoke-WithNetworkRetry` is removed rather than refactored into a

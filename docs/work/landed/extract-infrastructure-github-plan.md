@@ -1,6 +1,6 @@
 # Plan: Extract Infrastructure.GitHub
 
-See [problem.md](problem.md) for context.
+See [problem.md](extract-infrastructure-github-problem.md) for context.
 
 ## Index
 - [Step 1 - Infrastructure.GitHub repo scaffold](#step-1---infrastructuregithub-repo-scaffold)

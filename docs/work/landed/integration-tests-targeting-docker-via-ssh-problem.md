@@ -53,4 +53,4 @@ in Common-PowerShell and shared across all consumer repos.
 - Consumer wrapper: `ci-docker-target.yml`
 - Manual runner: `Run-IntegrationTests-AgainstDockerTarget.ps1`
 
-See [plan.md](plan.md) for implementation steps.
+See [plan.md](integration-tests-targeting-docker-via-ssh-plan.md) for implementation steps.

@@ -1,6 +1,6 @@
 # Plan: Drop PowerShell 5.1 Support
 
-See [problem.md](problem.md) for context and scope.
+See [problem.md](drop-ps51-problem.md) for context and scope.
 
 ## Index
 

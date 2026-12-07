@@ -103,6 +103,6 @@ first step, so a broken workflow fails fast with a clear error
 instead of producing a confusing failure halfway through.
 
 ## See also
-- [plan.md](plan.md)
-- [Common-DotNet ci-dotnet.yml](../../../../../Common-DotNet/.github/workflows/ci-dotnet.yml)
+- [plan.md](48-reusable-workflow-lint-plan.md)
+- [Common-DotNet ci-dotnet.yml](../../../../Common-DotNet/.github/workflows/ci-dotnet.yml)
 - [Install-Jdk.ps1 pattern](../../../../../Infrastructure-Vm-Provisioner/hyper-v/ubuntu/up/post/Install-Jdk.ps1)

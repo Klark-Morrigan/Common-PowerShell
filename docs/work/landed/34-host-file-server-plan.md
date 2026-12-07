@@ -1,6 +1,6 @@
 # Plan: Host-to-VM File Transfer
 
-See [problem.md](problem.md) for context.
+See [problem.md](34-host-file-server-problem.md) for context.
 
 ## Index
 - [Step 1 - `Get-VmSwitchHostIp` in Common.PowerShell](#step-1---get-vmswitchhostip-in-infrastructurecommon)

@@ -1,6 +1,6 @@
 # Plan - Reusable workflow lint across PS and .NET CI
 
-See [problem.md](problem.md) for context, scope, constraints, and
+See [problem.md](48-reusable-workflow-lint-problem.md) for context, scope, constraints, and
 done criteria. Each step below is a single commit. Tests for each
 step are listed under the step; integration tests that need a real
 runner are called out explicitly and run via a draft PR. READMEs in
