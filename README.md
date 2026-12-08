@@ -915,6 +915,7 @@ Common-PowerShell/
 |  |- Get-LintExcludePatterns.Tests.ps1
 |  |- Get-LintFiles.Tests.ps1
 |  |- Test-LintPathExcluded.Tests.ps1
+|  |- Test-ModuleVersionPublished.Tests.ps1
 |  |- Write-LintReport.Tests.ps1
 |  `- Integration.DockerHost/           # Integration tests - run in Docker only
 |- .github/
@@ -942,6 +943,7 @@ Common-PowerShell/
 |  |     |- Get-LintExcludePatterns.ps1     #   Paths no lint scans (the staged .powershell-common/)
 |  |     |- Get-LintFiles.ps1               #   Files to lint, by extension, exclusions applied
 |  |     |- Test-LintPathExcluded.ps1       #   Whether a path falls under an exclusion
+|  |     |- Test-ModuleVersionPublished.ps1 #   Whether a module version is already on PSGallery
 |  |     `- Write-LintReport.ps1            #   Prints the verdict and each annotation with its file and line, returns the exit code
 |  `- workflows/                       # Reusable workflows (canonical)
 |     |- ci-powershell.yml                # unit + integration (Docker) jobs; integration needs unit
