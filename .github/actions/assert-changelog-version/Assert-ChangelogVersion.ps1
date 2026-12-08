@@ -1,3 +1,5 @@
+. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Get-LatestChangelogVersion.ps1'))
+
 function Assert-ChangelogVersion {
     # Asserts the .psd1 ModuleVersion equals the latest version section in
     # CHANGELOG.md (the topmost '## [X.Y.Z]' heading, skipping '[Unreleased]').
@@ -25,15 +27,7 @@ function Assert-ChangelogVersion {
     }
     $manifestVersion = $manifest.ModuleVersion
 
-    # First heading of the shape '## [X.Y.Z...]'. The digit anchor skips
-    # '## [Unreleased]'; the first match is the most recent release.
-    $changelogVersion = $null
-    foreach ($line in Get-Content -LiteralPath $Changelog) {
-        if ($line -match '^##\s+\[(\d+\.\d+\.\d+[^\]]*)\]') {
-            $changelogVersion = $Matches[1]
-            break
-        }
-    }
+    $changelogVersion = Get-LatestChangelogVersion -Changelog $Changelog
 
     if (-not $changelogVersion) {
         throw "Assert-ChangelogVersion: no '## [X.Y.Z]' version section found in '$Changelog'."

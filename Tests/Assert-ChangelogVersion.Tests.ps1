@@ -10,11 +10,7 @@ Describe 'Assert-ChangelogVersion' {
             Mock Import-PowerShellDataFile {
                 @{ ModuleVersion = '8.1.0' }
             }
-            Mock Get-Content {
-                '# Changelog', '', '## [Unreleased]', '',
-                '## [8.1.0] - 2026-06-14', '### Added', '- A thing.', '',
-                '## [8.0.0] - 2026-06-13'
-            }
+            Mock Get-LatestChangelogVersion { '8.1.0' }
         }
 
         It 'does not throw' {
@@ -22,15 +18,22 @@ Describe 'Assert-ChangelogVersion' {
                 Should -Not -Throw
         }
 
-        It 'skips the [Unreleased] heading when finding the latest version' {
-            # The match must be 8.1.0 (first versioned heading), not Unreleased.
-            { Assert-ChangelogVersion -Psd1 'm.psd1' } | Should -Not -Throw
-        }
-
         It 'reads the manifest from the provided psd1 path' {
             Assert-ChangelogVersion -Psd1 'sub\m.psd1' | Out-Null
             Should -Invoke Import-PowerShellDataFile -Times 1 -Exactly `
                 -ParameterFilter { $Path -eq 'sub\m.psd1' }
+        }
+
+        It 'reads the provided changelog path' {
+            Assert-ChangelogVersion -Psd1 'm.psd1' -Changelog 'sub\CHANGELOG.md' | Out-Null
+            Should -Invoke Get-LatestChangelogVersion -Times 1 -Exactly `
+                -ParameterFilter { $Changelog -eq 'sub\CHANGELOG.md' }
+        }
+
+        It 'defaults the changelog to CHANGELOG.md' {
+            Assert-ChangelogVersion -Psd1 'm.psd1' | Out-Null
+            Should -Invoke Get-LatestChangelogVersion -Times 1 -Exactly `
+                -ParameterFilter { $Changelog -eq 'CHANGELOG.md' }
         }
     }
 
@@ -40,9 +43,7 @@ Describe 'Assert-ChangelogVersion' {
             Mock Import-PowerShellDataFile {
                 @{ ModuleVersion = '8.2.0' }
             }
-            Mock Get-Content {
-                '## [Unreleased]', '## [8.1.0] - 2026-06-14'
-            }
+            Mock Get-LatestChangelogVersion { '8.1.0' }
 
             { Assert-ChangelogVersion -Psd1 'm.psd1' } |
                 Should -Throw '*ModuleVersion ''8.2.0''*does not match*''8.1.0''*'
@@ -55,7 +56,7 @@ Describe 'Assert-ChangelogVersion' {
             Mock Import-PowerShellDataFile {
                 @{ ModuleVersion = '8.1.0' }
             }
-            Mock Get-Content { '# Changelog', '', '## [Unreleased]' }
+            Mock Get-LatestChangelogVersion { }
 
             { Assert-ChangelogVersion -Psd1 'm.psd1' } |
                 Should -Throw '*version section found*'
@@ -66,7 +67,7 @@ Describe 'Assert-ChangelogVersion' {
 
         It 'throws' {
             Mock Import-PowerShellDataFile { @{ } }
-            Mock Get-Content { '## [8.1.0] - 2026-06-14' }
+            Mock Get-LatestChangelogVersion { '8.1.0' }
 
             { Assert-ChangelogVersion -Psd1 'm.psd1' } |
                 Should -Throw '*no ModuleVersion*'
