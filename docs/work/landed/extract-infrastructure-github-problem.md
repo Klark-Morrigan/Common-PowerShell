@@ -6,7 +6,6 @@
 - [Problems with the current approach](#problems-with-the-current-approach)
 - [What we want instead](#what-we-want-instead)
 - [Scope](#scope)
-- [For the non-technical reader](#for-the-non-technical-reader)
 
 ---
 

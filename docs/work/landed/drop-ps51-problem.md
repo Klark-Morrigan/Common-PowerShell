@@ -5,7 +5,6 @@
 - [Context](#context)
 - [What Is Changing](#what-is-changing)
 - [Why Now](#why-now)
-- [Affected Components](#affected-components)
 - [Out of Scope](#out-of-scope)
 
 ---

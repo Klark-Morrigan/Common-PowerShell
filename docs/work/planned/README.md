@@ -1,7 +1,6 @@
 # Planned Features
 
 The order the plans in this folder are built in, and how far each has got.
-Plans whose every step has landed move to [landed](../landed/README.md).
 
 - [Order](#order)
 
