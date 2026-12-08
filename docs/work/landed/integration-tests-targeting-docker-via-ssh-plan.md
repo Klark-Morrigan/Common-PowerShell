@@ -9,7 +9,7 @@
   - [4. Consumer repo wrappers](#4-consumer-repo-wrappers)
   - [5. Manual runner scripts](#5-manual-runner-scripts)
 
-See [problem.md](problem.md) for context.
+See [problem.md](integration-tests-targeting-docker-via-ssh-problem.md) for context.
 
 ---
 
@@ -21,6 +21,7 @@ See [problem.md](problem.md) for context.
 one place. GHA layer caching eliminates the `apt-get` penalty on every run.
 
 **Files:**
+
 - `.github/actions/build-ssh-test-image/Dockerfile` - Ubuntu 24.04 with
   openssh-server and sudo; generates host keys at build time.
 - `.github/actions/build-ssh-test-image/action.yml` - composite action;
@@ -37,6 +38,7 @@ one place. GHA layer caching eliminates the `apt-get` penalty on every run.
 repos need only a thin local wrapper.
 
 **Files:**
+
 - `.github/actions/run-integration-tests/Run-IntegrationTests.ps1` -
   discovers `Tests/Integration.DockerHost/*.Tests.ps1`, runs each in its
   own `mcr.microsoft.com/powershell` container. Accepts `DockerImage` to
@@ -58,6 +60,7 @@ target) requires a different workflow: build the image first, then run
 Pester directly on the hosted runner.
 
 **Files:**
+
 - `.github/actions/build-ssh-test-image/action.yml` - composite action;
   builds the SSH target image with GHA layer caching (Dockerfile defined
   in step 1).
@@ -77,6 +80,7 @@ triggers and `workflow_call` references. The consumer file is kept minimal -
 it only delegates to the reusable workflow.
 
 **Files per consumer repo:**
+
 - `ci-docker-host.yml` - job id `ci-docker-host`, calls
   `ci-powershell-docker-host.yml@master`. Repos: Vm-Users, Secrets,
   Vm-Provisioner, E2E.
@@ -104,6 +108,7 @@ graph TD
 ```
 
 **Files:**
+
 - `Run-Tests.ps1` - delegates to the run-unit-tests action script.
 - `Run-IntegrationTests-InDocker.ps1` - delegates to
   `run-integration-tests/Run-IntegrationTests.ps1`; accepts `DockerImage`.

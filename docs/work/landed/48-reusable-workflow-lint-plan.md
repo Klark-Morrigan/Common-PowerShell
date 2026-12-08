@@ -1,6 +1,6 @@
 # Plan - Reusable workflow lint across PS and .NET CI
 
-See [problem.md](problem.md) for context, scope, constraints, and
+See [problem.md](48-reusable-workflow-lint-problem.md) for context, scope, constraints, and
 done criteria. Each step below is a single commit. Tests for each
 step are listed under the step; integration tests that need a real
 runner are called out explicitly and run via a draft PR. READMEs in
@@ -8,11 +8,12 @@ each touched repo are updated as part of the step that changes
 user-visible behavior.
 
 ## Index
+
 - [Step 1 - Pin actionlint version and stage fixture workflows](#step-1---pin-actionlint-version-and-stage-fixture-workflows)
 - [Step 2 - `lint-workflows` composite action (PATH-hit path)](#step-2---lint-workflows-composite-action-path-hit-path)
 - [Step 3 - `lint-workflows` download fallback path](#step-3---lint-workflows-download-fallback-path)
 - [Step 4 - Provision actionlint on self-hosted Ubuntu VM image](#step-4---provision-actionlint-on-self-hosted-ubuntu-vm-image)
-- [Step 5 - Tagged release of Common-PowerShell](#step-5---tagged-release-of-Common-PowerShell)
+- [Step 5 - Tagged release of Common-PowerShell](#step-5---tagged-release-of-common-powershell)
 - [Step 6 - Wire preflight into `ci-powershell.yml`](#step-6---wire-preflight-into-ci-powershellyml)
 - [Step 7 - Wire preflight into the docker-host/target workflows](#step-7---wire-preflight-into-the-docker-hosttarget-workflows)
 - [Step 8 - Wire preflight into Common-DotNet `ci-dotnet.yml`](#step-8---wire-preflight-into-common-dotnet-ci-dotnetyml)
@@ -28,6 +29,7 @@ own tests need fixture workflow files to lint. Landing both in one
 prep commit keeps every later step's diff focused on its own concern.
 
 **Changes:**
+
 - New file
   `Common-PowerShell/.github/actions/lint-workflows/version.txt`
   containing the pinned actionlint version (e.g. `1.7.12`, the
@@ -42,6 +44,7 @@ prep commit keeps every later step's diff focused on its own concern.
     reports.
 
 **Tests (this step is data, not logic):**
+
 - `actionlint <pinned version>` locally accepts `good/...` and
   rejects `bad/...` with a non-zero exit. Documents the contract the
   action's tests will rely on.
@@ -70,6 +73,7 @@ the download logic so each surface fails in its own commit if it
 fails.
 
 **Changes:**
+
 - `Common-PowerShell/.github/actions/lint-workflows/action.yml`
   - Inputs: `workflows-path` (default `.github/workflows`),
     `working-directory` (default `${{ github.workspace }}`),
@@ -98,6 +102,7 @@ fails.
   requirement (download fallback documented in Step 3).
 
 **Integration test (manual until Step 6 wires it in):**
+
 - From the repo root with `actionlint` on `PATH`, run the action's
   script against the `fixtures/good/` directory; expect exit 0.
 - Same against `fixtures/bad/`; expect exit non-zero and the typo
@@ -130,6 +135,7 @@ Common's surface. Splitting this from Step 2 keeps the diff
 focused and lets the path-hit tests stay simple.
 
 **Changes:**
+
 - Update `Invoke-WorkflowLint.ps1`:
   - When `Get-Command` misses and `-InstallIfMissing` is `$true`,
     download the platform-matching `actionlint` release asset from
@@ -180,6 +186,7 @@ own commit in `Infrastructure-Vm-Provisioner` so the VM-side change
 is reviewable independently.
 
 **Changes (in `Infrastructure-Vm-Provisioner`):**
+
 - `hyper-v/ubuntu/up/post/Install-Actionlint.ps1` mirroring
   `Install-Jdk.ps1`:
   - Reads the version from a config field
@@ -201,6 +208,7 @@ is reviewable independently.
   in the "Post-provisioning software" section where JDK is listed.
 
 **Integration test:**
+
 - Reprovision a scratch VM via the standard up/down flow; SSH in and
   confirm `actionlint --version` prints the pinned version.
 
@@ -227,6 +235,7 @@ is cut. Lands before the consumer wire-ins so they pin to a real
 reference rather than to `@master`.
 
 **Changes:**
+
 - Annotated tag (next minor; if the current is `v0.x.y`, this is
   `v0.{x+1}.0` because a new public action is additive but
   user-facing).
@@ -236,6 +245,7 @@ reference rather than to `@master`.
   consumers.
 
 **Tests:**
+
 - `git show <tag>` resolves and contains the action directory.
 - Local dry-run: a scratch workflow that does
   `uses: Klark-Morrigan/Common-PowerShell/.github/actions/lint-workflows@<sha>`
@@ -253,6 +263,7 @@ hosted runners cache `actionlint` somewhere, this is also the
 canonical measure of per-job download overhead.
 
 **Changes (in `Common-PowerShell`):**
+
 - Add a new step to `ci-powershell.yml` immediately after the
   existing `.ci-common` checkout (so the action's script is on
   disk) and before the unit-test step:
@@ -265,6 +276,7 @@ canonical measure of per-job download overhead.
   the `ci-powershell.yml` section.
 
 **Tests:**
+
 - Local dry-run: from a Windows shell, run the action's script
   against this repo's own `.github/workflows/` (where it is now
   green per the work we already did); expect exit 0.
@@ -292,6 +304,7 @@ action. Splitting from Step 6 keeps each runner-class proof its own
 commit so a regression on either platform is bisectable.
 
 **Changes (in `Common-PowerShell`):**
+
 - Add the lint step to `ci-powershell-docker-host.yml` and
   `ci-powershell-docker-target.yml`, in the same position relative
   to the existing `.ci-common` checkout.
@@ -299,6 +312,7 @@ commit so a regression on either platform is bisectable.
   with the lint preflight note.
 
 **Tests:**
+
 - Same shape as Step 6 but on a Linux runner; record per-job
   overhead alongside the Windows number.
 
@@ -320,6 +334,7 @@ flowchart LR
 becomes a hard dependency on it.
 
 **Changes (in `Common-DotNet`):**
+
 - New composite action `.github/actions/lint-workflows-preflight/`
   (single-step wrapper) that does
   `uses: Klark-Morrigan/Common-PowerShell/.github/actions/lint-workflows@<sha>`,
@@ -335,6 +350,7 @@ becomes a hard dependency on it.
   cleanup to step 3, etc.).
 
 **Tests:**
+
 - Self-test workflow goes green on a self-hosted Ubuntu runner
   (validates the image-bake path with `install-if-missing: false`
   passed through so a missing tool reports the image-bake guidance
@@ -362,6 +378,7 @@ sequenceDiagram
 ---
 
 ## Cross-cutting notes
+
 - One `actionlint` version pin (`version.txt`) is read by the action
   and `Install-Actionlint.ps1`. Bumping the version is one PR
   touching that file plus `version.sha256` and the JDK-equivalent

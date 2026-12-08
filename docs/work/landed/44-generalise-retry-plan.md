@@ -1,15 +1,16 @@
 # Plan: Generalise retry
 
-See [problem.md](problem.md) for context.
+See [problem.md](44-generalise-retry-problem.md) for context.
 
 ## Index
+
 - [Folder layout](#folder-layout)
 - [Strategy shape](#strategy-shape)
 - [Step 1 - Add retry (predicate) strategies](#step-1---add-retry-predicate-strategies)
 - [Step 2 - Add backoff strategies](#step-2---add-backoff-strategies)
 - [Step 3 - Add Invoke-WithRetry generic primitive](#step-3---add-invoke-withretry-generic-primitive)
-- [Step 4 - Remove Invoke-WithNetworkRetry from Common.PowerShell](#step-4---remove-invoke-withnetworkretry-from-infrastructurecommon)
-- [Step 5 - Publish Common.PowerShell 5.0.0](#step-5---publish-infrastructurecommon-500)
+- [Step 4 - Remove Invoke-WithNetworkRetry from Common.PowerShell](#step-4---remove-invoke-withnetworkretry-from-commonpowershell)
+- [Step 5 - Publish Common.PowerShell 5.0.0](#step-5---publish-commonpowershell-500)
 - [Step 6 - Migrate Infrastructure-Vm-Provisioner](#step-6---migrate-infrastructure-vm-provisioner)
 
 ---
@@ -19,7 +20,7 @@ See [problem.md](problem.md) for context.
 The retry family lives under its own subtree, with one folder per
 strategy category so each group stays small as more factories are added:
 
-```
+```text
 Common.PowerShell/Public/Retry/
   Invoke-WithRetry.ps1                 (loop - Step 3)
   Invoke-WithNetworkRetry.ps1          (legacy, removed in Step 4)
@@ -96,6 +97,7 @@ as a file-private helper alongside the factory under
 ```
 
 Classification rules unchanged from today:
+
 - `HttpRequestException`, `WebException`, `SocketException`,
   `TimeoutException`, `TaskCanceledException` -> retry.
 - `HttpResponseException` with 5xx status -> retry; 4xx -> do not retry.
@@ -115,14 +117,15 @@ New policy for the VMMS handle-release case. File-private
 ```
 
 Register both factories in
-[`Common.PowerShell.psm1`](../../../../Common.PowerShell/Common.PowerShell.psm1)
+[`Common.PowerShell.psm1`](../../../Common.PowerShell/Common.PowerShell.psm1)
 and
-[`Common.PowerShell.psd1`](../../../../Common.PowerShell/Common.PowerShell.psd1).
+[`Common.PowerShell.psd1`](../../../Common.PowerShell/Common.PowerShell.psd1).
 
 **Tests** (`Tests/Retry/TransientErrorStrategies/New-TransientNetworkRetryStrategy.Tests.ps1`,
 `Tests/Retry/TransientErrorStrategies/New-FileLockRetryStrategy.Tests.ps1`):
 
 For each factory:
+
 - Returns a hashtable with `Name` and `ShouldRetry` keys.
 - The `Name` value matches the expected string.
 - The `ShouldRetry` predicate returns `$true` for in-policy errors and
@@ -214,13 +217,14 @@ This is the escape hatch for cases the built-ins do not cover - HTTP 429
 with `Retry-After`, jittered exponential, deadline-aware backoff, etc.
 
 Register all four in
-[`Common.PowerShell.psm1`](../../../../Common.PowerShell/Common.PowerShell.psm1)
+[`Common.PowerShell.psm1`](../../../Common.PowerShell/Common.PowerShell.psm1)
 and
-[`Common.PowerShell.psd1`](../../../../Common.PowerShell/Common.PowerShell.psd1).
+[`Common.PowerShell.psd1`](../../../Common.PowerShell/Common.PowerShell.psd1).
 
 **Tests** (one file per factory):
 
 For each built-in factory:
+
 - Returns a hashtable with `Name` and `GetDelay` keys.
 - `GetDelay` returns the expected sequence: exponential `2,4,8,16,30,30`
   with defaults; linear `2,4,6,8,10` with `StepSeconds = 2,
@@ -228,6 +232,7 @@ For each built-in factory:
 - Cap is honoured where applicable.
 
 For `New-CustomBackoffStrategy`:
+
 - The supplied scriptblock is the one called.
 - Custom `Name` flows through to the hashtable.
 
@@ -280,7 +285,7 @@ wrong. Keeps the loop body free of defensive checks.
 
 ### Loop body
 
-```
+```powershell
 for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
     try { return & $ScriptBlock }
     catch {
@@ -309,9 +314,9 @@ for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
 fired - useful when multiple strategies are composed.
 
 Register in
-[`Common.PowerShell.psm1`](../../../../Common.PowerShell/Common.PowerShell.psm1)
+[`Common.PowerShell.psm1`](../../../Common.PowerShell/Common.PowerShell.psm1)
 and
-[`Common.PowerShell.psd1`](../../../../Common.PowerShell/Common.PowerShell.psd1).
+[`Common.PowerShell.psd1`](../../../Common.PowerShell/Common.PowerShell.psd1).
 
 **Tests** (`Tests/Retry/Invoke-WithRetry.Tests.ps1`):
 
@@ -393,9 +398,9 @@ it now keeps the public surface to a single retry entry point.
   `New-TransientNetworkRetryStrategy.Tests.ps1` in Step 1; the retry-loop
   assertions are covered by `Invoke-WithRetry.Tests.ps1` in Step 3).
 - Remove `Invoke-WithNetworkRetry` from `FunctionsToExport` in
-  [`Common.PowerShell.psd1`](../../../../Common.PowerShell/Common.PowerShell.psd1).
+  [`Common.PowerShell.psd1`](../../../Common.PowerShell/Common.PowerShell.psd1).
 - Remove the dot-source and `Export-ModuleMember` entry from
-  [`Common.PowerShell.psm1`](../../../../Common.PowerShell/Common.PowerShell.psm1);
+  [`Common.PowerShell.psm1`](../../../Common.PowerShell/Common.PowerShell.psm1);
   update the description block to reference `Invoke-WithRetry` and the
   strategy factories instead.
 
@@ -422,7 +427,7 @@ bump. Publishing before Step 6 means the consumer migration depends on a
 real PSGallery version rather than a local checkout.
 
 **What**: Bump `ModuleVersion` in
-[`Common.PowerShell.psd1`](../../../../Common.PowerShell/Common.PowerShell.psd1)
+[`Common.PowerShell.psd1`](../../../Common.PowerShell/Common.PowerShell.psd1)
 from `4.1.0` to `5.0.0`. Let the release workflow publish to PSGallery.
 
 **Tests**: CI runs the full Common test suite on the release tag. No new

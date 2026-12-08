@@ -1,11 +1,11 @@
 # Problem: Host-to-VM File Transfer
 
 ## Index
+
 - [Context](#context)
 - [Problems with the current approach](#problems-with-the-current-approach)
 - [What we want instead](#what-we-want-instead)
 - [Scope](#scope)
-- [For the non-technical reader](#for-the-non-technical-reader)
 
 ---
 
@@ -26,11 +26,13 @@ Two places in the codebase currently need to get a large file into a VM:
 ## Problems with the current approach
 
 **`Invoke-TarballDownload` (`curl` from GitHub inside the VM)**
+
 - Downloads over the Hyper-V NAT at ~116 KB/s - a 225 MB file takes ~30 min.
 - Fails entirely when the VM has no internet (e.g. during early cloud-init).
 - Couples runner registration to GitHub availability.
 
 **`Copy-RunnerTarballToVm` (one-shot TCP server)**
+
 - A new background PS process and firewall rule are created per transfer, then
   torn down. Startup adds latency and the firewall churn is unnecessary noise.
 - Raw TCP with no protocol structure - works for one file, but extending to
@@ -58,6 +60,7 @@ and letting the VM fetch it.
 ## Scope
 
 **Common.PowerShell** (this repo) - new shared helpers:
+
 - `Start-VmFileServer` - binds HttpListener to the switch IP, opens firewall
   rule, returns a server handle.
 - `Stop-VmFileServer` - closes the listener and removes the firewall rule.
@@ -65,10 +68,12 @@ and letting the VM fetch it.
   copy/link into the server's directory).
 
 **Infrastructure-GitHubRunners** - modified:
+
 - `Invoke-TarballDownload` - pull from host server URL instead of GitHub.
 - `register-runners.ps1` - start/stop the file server around the VM loop.
 
 **Infrastructure-E2E** - modified:
+
 - `Copy-RunnerTarballToVm` - replace one-shot TCP with a `curl` call to the
   already-running host server.
 - `Invoke-RunnerLifecycleTest.ps1` - start/stop the file server around the

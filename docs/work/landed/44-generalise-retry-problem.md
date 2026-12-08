@@ -1,6 +1,7 @@
 # Problem: retry logic is duplicated and not composable
 
 ## Index
+
 - [Context](#context)
 - [Problems with the current approach](#problems-with-the-current-approach)
 - [What we want instead](#what-we-want-instead)
@@ -59,7 +60,7 @@ A single generic primitive in `Common.PowerShell`, paired with
 hashtable-based strategy factories that supply the classifier and the
 backoff curve:
 
-```
+```text
 Common.PowerShell/Public/Retry/
   Invoke-WithRetry.ps1                         (NEW) generic loop
   Invoke-WithNetworkRetry.ps1                  (REMOVED, see Step 4)
@@ -78,7 +79,7 @@ large enough to warrant grouping, and it is subdivided by strategy
 category (`TransientErrorStrategies/`, `BackoffStrategies/`) so neither
 folder grows past a handful of files. Loop entry points stay at the
 `Retry/` root because they consume strategies rather than being one. See
-[plan.md](plan.md#folder-layout) for the convention.
+[plan.md](44-generalise-retry-plan.md#folder-layout) for the convention.
 
 `Invoke-WithRetry` accepts a `[hashtable[]] -RetryStrategy` (OR-composed
 classifiers, each shaped `@{ Name; ShouldRetry }`) and a single
@@ -90,7 +91,7 @@ blips and file locks when the operation legitimately touches both.
 
 Strategy hashtables are deliberate: no PowerShell `class`es, so factories
 compose cleanly across modules, serialise trivially in tests, and require
-no type-import dance for consumers. See [plan.md](plan.md#strategy-shape)
+no type-import dance for consumers. See [plan.md](44-generalise-retry-plan.md#strategy-shape)
 for the exact contract.
 
 `Invoke-WithNetworkRetry` is removed rather than refactored into a
@@ -107,6 +108,7 @@ the consumer bumps its `Common.PowerShell` minimum version).
 ## Scope
 
 **Common.PowerShell** (this repo):
+
 - New `Invoke-WithRetry` generic primitive consuming hashtable strategies.
 - New retry-strategy factories (`New-TransientNetworkRetryStrategy`,
   `New-FileLockRetryStrategy`).
@@ -119,6 +121,7 @@ the consumer bumps its `Common.PowerShell` minimum version).
   change.
 
 **Infrastructure-Vm-Provisioner** (consumer):
+
 - `Remove-ItemWithRetry` deleted from
   [`remove-vm.ps1`](../../../../../Infrastructure-Vm-Provisioner/hyper-v/ubuntu/down/vm/remove-vm.ps1);
   call site uses `Invoke-WithRetry` with `New-FileLockRetryStrategy`.
@@ -128,6 +131,7 @@ the consumer bumps its `Common.PowerShell` minimum version).
   install step.
 
 **Out of scope** (deliberately):
+
 - Jitter, deadline budgets, circuit-breaker logic. Plain exponential backoff
   with a cap is enough for the two known cases; richer policies can be added
   later without breaking the surface.

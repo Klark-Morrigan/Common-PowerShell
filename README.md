@@ -56,6 +56,7 @@ are grouped on disk by concern; the retry family lives under
 `Public/Retry/`.
 
 **Top-level utilities**
+
 - **`Assert-RequiredProperties`** - validates that a PSCustomObject has all
   required properties present and non-empty; collects every violation before
   throwing so the consumer sees the full picture in one run.
@@ -222,7 +223,11 @@ streams may drift; they are not required to align.
 2. Promote the `## [Unreleased]` section in [CHANGELOG.md](CHANGELOG.md) to
    `## [X.Y.Z] - <date>` (matching the new version), open a fresh empty
    `[Unreleased]` above it, and add the footer compare link
-3. Open a PR, get it reviewed and merged
+3. Run [scripts/Get-ModuleVersionStatus.ps1](scripts/Get-ModuleVersionStatus.ps1):
+   `ReadyToRelease` reads `True` once both release gates below would pass.
+   It runs those gates' own functions locally and writes nothing.
+   Any module repo can be checked with `-RepoPath <repo root>`.
+4. Open a PR, get it reviewed and merged
 
 On merge, [.github/workflows/release.yml](.github/workflows/release.yml)
 checks the version is **not yet on PSGallery** (the gallery, not the git tag,
@@ -731,6 +736,28 @@ if ($null -ne $subtree) { <graft $subtree.Children under the part span> }
 
 ---
 
+#### `Write-TimingSpanReport`
+
+Renders a timing tree as a depth-indented, single-colour console block: one row per span under the root, with its
+fixed-width status tag, its own elapsed seconds (a dash for a span that never ran) and its percent of its parent,
+closed by a `total observed` line for the root. Seconds are invariant-culture `F2` on every host.
+Percents and the total use a span's effective elapsed, the larger of its own and its children's sum,
+so a root with no elapsed of its own still totals its top-level spans,
+and a grafted subtree reporting more than its parent keeps the parent's children at or below 100%.
+
+| Parameter | Type             | Required | Description                                                                   |
+|-----------|------------------|----------|-------------------------------------------------------------------------------|
+| `-Tree`   | context or node  | Yes      | A context from `New-TimingSpanTree`, or a bare node such as an imported subtree, rendered as its own root. |
+
+```powershell
+Write-TimingSpanReport -Tree $tree
+
+# Render just an imported child subtree.
+Write-TimingSpanReport -Tree (Import-TimingSpanTree -Path $childJson)
+```
+
+---
+
 #### 2-level compat shims
 
 The pre-generalisation phase/sub-step verbs, re-expressed as thin wrappers over
@@ -823,7 +850,7 @@ must be a sibling checkout (`..\Common-Automation`):
 
 ## Repo structure
 
-```
+```text
 Common-PowerShell/
 |- Common.PowerShell/
 |  |- Private/                          # Module-internal helpers (not exported); mirrors Public\ layout
@@ -882,10 +909,14 @@ Common-PowerShell/
 |  |- Test-NoBareReturnEmptyArray.Tests.ps1
 |  |- Test-PowerShellParses.Tests.ps1   # Syntax-gate lint helper tests
 |  |- Invoke-PsScriptAnalyzer.Tests.ps1 # PSScriptAnalyzer-gate lint helper tests
+|  |- Get-ModuleVersionStatus.Tests.ps1 # scripts\ version status report tests
+|  |- Publish.Tests.ps1                 # scripts\ local publish tests
 |  |- Find-ModuleDirectory.Tests.ps1    # .github\actions\lib function tests, one file per function
+|  |- Get-LatestChangelogVersion.Tests.ps1
 |  |- Get-LintExcludePatterns.Tests.ps1
 |  |- Get-LintFiles.Tests.ps1
 |  |- Test-LintPathExcluded.Tests.ps1
+|  |- Test-ModuleVersionPublished.Tests.ps1
 |  |- Write-LintReport.Tests.ps1
 |  `- Integration.DockerHost/           # Integration tests - run in Docker only
 |- .github/
@@ -909,9 +940,11 @@ Common-PowerShell/
 |  |  |- tag-from-manifest/
 |  |  `- lib/                             # Functions several actions share, one per file, dot-sourced
 |  |     |- Find-ModuleDirectory.ps1        #   The module root: the subdirectory named like its .psd1
+|  |     |- Get-LatestChangelogVersion.ps1  #   The topmost released version in CHANGELOG.md
 |  |     |- Get-LintExcludePatterns.ps1     #   Paths no lint scans (the staged .powershell-common/)
 |  |     |- Get-LintFiles.ps1               #   Files to lint, by extension, exclusions applied
 |  |     |- Test-LintPathExcluded.ps1       #   Whether a path falls under an exclusion
+|  |     |- Test-ModuleVersionPublished.ps1 #   Whether a module version is already on PSGallery
 |  |     `- Write-LintReport.ps1            #   Prints the verdict and each annotation with its file and line, returns the exit code
 |  `- workflows/                       # Reusable workflows (canonical)
 |     |- ci-powershell.yml                # unit + integration (Docker) jobs; integration needs unit
@@ -921,13 +954,15 @@ Common-PowerShell/
 |     |- ci-bash.yml                      #   Consumer wrapper -> Common-Automation ci-bash (shellchecks scripts\ shims)
 |     `- ci-yaml.yml                      #   Consumer wrapper -> Common-Automation ci-yaml (actionlint/yamllint/...)
 |- docs/
-|  `- dev/
-|     `- implementation/                # Per-feature problem.md + plan.md
+|  `- work/
+|     |- planned/                       # One plan per feature, in build order in its README.md
+|     `- landed/                        # Plans whose every step has landed, indexed in its README.md
 |- scripts/                  # User-facing entry-point scripts
 |  |- Install.ps1            # Installs from source for local development
-|  |- Publish.ps1            # Publishes to PSGallery (called by publish.yml)
+|  |- Publish.ps1            # Local publish to PSGallery for any module repo; asks for the API key masked
 |  |- Publish-VersionTags.ps1 # Publishes GitHub Actions vX.Y.Z + rolling vX tags
 |  |- Find-GitBashExecutable.ps1     # Helper dot-sourced by Publish-VersionTags
+|  |- Get-ModuleVersionStatus.ps1  # Reports a module's manifest, changelog and PSGallery versions against the release gates
 |  |- Run-Tests.ps1          # Runs Pester unit tests locally (thin wrapper)
 |  |- Run-IntegrationTests-InDocker.ps1  # Integration tests in Docker
 |  |- Run-IntegrationTests-AgainstDockerTarget.ps1
