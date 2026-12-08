@@ -736,6 +736,28 @@ if ($null -ne $subtree) { <graft $subtree.Children under the part span> }
 
 ---
 
+#### `Write-TimingSpanReport`
+
+Renders a timing tree as a depth-indented, single-colour console block: one row per span under the root, with its
+fixed-width status tag, its own elapsed seconds (a dash for a span that never ran) and its percent of its parent,
+closed by a `total observed` line for the root. Seconds are invariant-culture `F2` on every host.
+Percents and the total use a span's effective elapsed, the larger of its own and its children's sum,
+so a root with no elapsed of its own still totals its top-level spans,
+and a grafted subtree reporting more than its parent keeps the parent's children at or below 100%.
+
+| Parameter | Type             | Required | Description                                                                   |
+|-----------|------------------|----------|-------------------------------------------------------------------------------|
+| `-Tree`   | context or node  | Yes      | A context from `New-TimingSpanTree`, or a bare node such as an imported subtree, rendered as its own root. |
+
+```powershell
+Write-TimingSpanReport -Tree $tree
+
+# Render just an imported child subtree.
+Write-TimingSpanReport -Tree (Import-TimingSpanTree -Path $childJson)
+```
+
+---
+
 #### 2-level compat shims
 
 The pre-generalisation phase/sub-step verbs, re-expressed as thin wrappers over
