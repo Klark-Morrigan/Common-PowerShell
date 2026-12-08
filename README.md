@@ -223,7 +223,11 @@ streams may drift; they are not required to align.
 2. Promote the `## [Unreleased]` section in [CHANGELOG.md](CHANGELOG.md) to
    `## [X.Y.Z] - <date>` (matching the new version), open a fresh empty
    `[Unreleased]` above it, and add the footer compare link
-3. Open a PR, get it reviewed and merged
+3. Run [scripts/Get-ModuleVersionStatus.ps1](scripts/Get-ModuleVersionStatus.ps1):
+   `ReadyToRelease` reads `True` once both release gates below would pass.
+   It runs those gates' own functions locally and writes nothing.
+   Any module repo can be checked with `-RepoPath <repo root>`.
+4. Open a PR, get it reviewed and merged
 
 On merge, [.github/workflows/release.yml](.github/workflows/release.yml)
 checks the version is **not yet on PSGallery** (the gallery, not the git tag,
@@ -883,6 +887,7 @@ Common-PowerShell/
 |  |- Test-NoBareReturnEmptyArray.Tests.ps1
 |  |- Test-PowerShellParses.Tests.ps1   # Syntax-gate lint helper tests
 |  |- Invoke-PsScriptAnalyzer.Tests.ps1 # PSScriptAnalyzer-gate lint helper tests
+|  |- Get-ModuleVersionStatus.Tests.ps1 # scripts\ version status report tests
 |  |- Find-ModuleDirectory.Tests.ps1    # .github\actions\lib function tests, one file per function
 |  |- Get-LatestChangelogVersion.Tests.ps1
 |  |- Get-LintExcludePatterns.Tests.ps1
@@ -932,6 +937,7 @@ Common-PowerShell/
 |  |- Publish.ps1            # Publishes to PSGallery (called by publish.yml)
 |  |- Publish-VersionTags.ps1 # Publishes GitHub Actions vX.Y.Z + rolling vX tags
 |  |- Find-GitBashExecutable.ps1     # Helper dot-sourced by Publish-VersionTags
+|  |- Get-ModuleVersionStatus.ps1  # Reports a module's manifest, changelog and PSGallery versions against the release gates
 |  |- Run-Tests.ps1          # Runs Pester unit tests locally (thin wrapper)
 |  |- Run-IntegrationTests-InDocker.ps1  # Integration tests in Docker
 |  |- Run-IntegrationTests-AgainstDockerTarget.ps1
