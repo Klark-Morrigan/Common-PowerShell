@@ -910,6 +910,7 @@ Common-PowerShell/
 |  |- Test-PowerShellParses.Tests.ps1   # Syntax-gate lint helper tests
 |  |- Invoke-PsScriptAnalyzer.Tests.ps1 # PSScriptAnalyzer-gate lint helper tests
 |  |- Get-ModuleVersionStatus.Tests.ps1 # scripts\ version status report tests
+|  |- Publish.Tests.ps1                 # scripts\ local publish tests
 |  |- Find-ModuleDirectory.Tests.ps1    # .github\actions\lib function tests, one file per function
 |  |- Get-LatestChangelogVersion.Tests.ps1
 |  |- Get-LintExcludePatterns.Tests.ps1
@@ -958,7 +959,7 @@ Common-PowerShell/
 |     `- landed/                        # Plans whose every step has landed, indexed in its README.md
 |- scripts/                  # User-facing entry-point scripts
 |  |- Install.ps1            # Installs from source for local development
-|  |- Publish.ps1            # Publishes to PSGallery (called by publish.yml)
+|  |- Publish.ps1            # Local publish to PSGallery for any module repo; asks for the API key masked
 |  |- Publish-VersionTags.ps1 # Publishes GitHub Actions vX.Y.Z + rolling vX tags
 |  |- Find-GitBashExecutable.ps1     # Helper dot-sourced by Publish-VersionTags
 |  |- Get-ModuleVersionStatus.ps1  # Reports a module's manifest, changelog and PSGallery versions against the release gates
