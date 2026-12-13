@@ -36,7 +36,7 @@ Describe 'Invoke-ContainerTestRun' {
 
         It 'runs a container that is removed when it ends' {
 
-            $Script:DockerArguments[0..1] | 
+            $Script:DockerArguments[0..1] |
                 Should -Be @(
                     'run',
                     '--rm')
