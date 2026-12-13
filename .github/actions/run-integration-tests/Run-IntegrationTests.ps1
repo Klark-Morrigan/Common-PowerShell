@@ -189,8 +189,8 @@ $integrationDir = [IO.Path]::Combine(
     'Integration.DockerHost')
 
 $testFiles = $TestFilePaths `
-    ? ConvertTo-TestFileInfos `
-        -CsvPaths $TestFilePaths `
+    ? (ConvertTo-TestFileInfos `
+        -CsvPaths $TestFilePaths) `
     : @(Get-ChildItem `
         -Path $integrationDir `
         -Filter '*.Tests.ps1' `
@@ -215,7 +215,7 @@ $resolvedRoot = (Resolve-Path $TestsRoot).Path
 
 $moduleDir = $ModuleDirName `
     ? [System.IO.DirectoryInfo][IO.Path]::Combine($TestsRoot, $ModuleDirName) `
-    : Find-ModuleDirectory -RootPath $TestsRoot
+    : (Find-ModuleDirectory -RootPath $TestsRoot)
 
 $sharedIntegrationTest = [IO.Path]::Combine($PSScriptRoot, 'Module.Tests.ps1')
 $resolvedActionDir = (Resolve-Path $PSScriptRoot).Path
