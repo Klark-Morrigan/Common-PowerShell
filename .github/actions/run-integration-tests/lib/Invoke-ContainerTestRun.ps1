@@ -6,9 +6,12 @@
 #
 #   TestPath and ModuleTestsRoot are container paths.
 #
-#   Volumes lists the mounts as host:container pairs.
+#   Mounts maps each container path to the host path mounted there.
 #
-#   Depends on New-ContainerPesterScript being dot-sourced into the same scope.
+#   The repo's entry also tells the script where the host keeps the repo.
+#
+#   Depends on Get-ContainerRunContract and New-ContainerPesterScript
+#   being dot-sourced into the same scope.
 #
 function Invoke-ContainerTestRun {
 
@@ -16,17 +19,18 @@ function Invoke-ContainerTestRun {
     param(
         [string] $TestPath,
         [string] $DockerImage,
-        [string[]] $Volumes,
+        [System.Collections.IDictionary] $Mounts,
         [string] $ModuleTestsRoot = ''
     )
 
     $containerScript = New-ContainerPesterScript `
         -TestPath $TestPath `
-        -ModuleTestsRoot $ModuleTestsRoot
+        -ModuleTestsRoot $ModuleTestsRoot `
+        -HostRepoRoot $Mounts[(Get-ContainerRunContract).RepoPath]
 
-    $volumeArguments = foreach ($volume in $Volumes) {
+    $volumeArguments = foreach ($containerPath in $Mounts.Keys) {
         '--volume'
-        $volume
+        "$($Mounts[$containerPath]):$containerPath"
     }
 
     # --env with a bare name passes the host's value on when it has one;

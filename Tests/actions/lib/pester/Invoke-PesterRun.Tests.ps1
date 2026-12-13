@@ -3,6 +3,7 @@ BeforeAll {
     . "$PSScriptRoot\..\..\..\..\.github\actions\lib\Format-GitHubErrorAnnotation.ps1"
 
     $pesterLib = "$PSScriptRoot\..\..\..\..\.github\actions\lib\pester"
+    . "$pesterLib\ConvertTo-ReportPath.ps1"
     . "$pesterLib\Find-RequiredPester.ps1"
     . "$pesterLib\Get-PesterFailureLocation.ps1"
     . "$pesterLib\Get-PesterFailures.ps1"
@@ -211,6 +212,33 @@ Describe 'Invoke-PesterRun' {
                 -Exactly `
                 -ParameterFilter {
                     $Result.TotalCount -eq 5
+                }
+        }
+
+        It 'asks for no path conversion when the run sees the repo where the reader does' {
+
+            Invoke-PesterRun -Path 'D:\repo\Tests'
+
+            Should -Invoke Get-PesterFailures `
+                -Times 1 `
+                -Exactly `
+                -ParameterFilter {
+                    $RunRoot -eq '' -and $ReportRoot -eq ''
+                }
+        }
+
+        It 'passes on where the run and the reader each see the repo' {
+
+            Invoke-PesterRun `
+                -Path '/repo/Tests' `
+                -RunRoot '/repo' `
+                -ReportRoot '/work/Repo'
+
+            Should -Invoke Get-PesterFailures `
+                -Times 1 `
+                -Exactly `
+                -ParameterFilter {
+                    $RunRoot -eq '/repo' -and $ReportRoot -eq '/work/Repo'
                 }
         }
 

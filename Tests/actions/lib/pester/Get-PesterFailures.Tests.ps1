@@ -1,5 +1,6 @@
 BeforeAll {
 
+    . "$PSScriptRoot\..\..\..\..\.github\actions\lib\pester\ConvertTo-ReportPath.ps1"
     . "$PSScriptRoot\..\..\..\..\.github\actions\lib\pester\Get-PesterFailureLocation.ps1"
     . "$PSScriptRoot\..\..\..\..\.github\actions\lib\pester\Get-PesterFailures.ps1"
 
@@ -84,9 +85,12 @@ Describe 'Get-PesterFailures' {
         # an empty run is not a failed one.
         It 'returns an empty list' {
 
-            $failures = Get-PesterFailures -Result (New-RunResultStub)
+            $failures = Get-PesterFailures `
+                -Result (New-RunResultStub)
 
-            $failures.Count | Should -Be 0
+            $failures.
+                Count |
+                Should -Be 0
         }
     }
 
@@ -100,28 +104,41 @@ Describe 'Get-PesterFailures' {
                 -StartLine 7 `
                 -ErrorMessages 'Expected 0, but got 1.'
 
-            $Script:Failure = (Get-PesterFailures -Result (New-RunResultStub -FailedTests $failedTest))[0]
+            $Script:Failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedTests $failedTest))[0]
         }
 
         It 'calls it a test' {
 
-            $Script:Failure.Kind | Should -Be 'test'
+            $Script:Failure.
+                Kind |
+                Should -Be 'test'
         }
 
         It 'names it by its full path' {
 
-            $Script:Failure.Name | Should -Be 'Suite.context.fails'
+            $Script:Failure.
+                Name |
+                Should -Be 'Suite.context.fails'
         }
 
         It 'falls back to where the test starts for its place' {
 
-            $Script:Failure.File | Should -Be 'D:\repo\Tests\Suite.Tests.ps1'
-            $Script:Failure.Line | Should -Be 7
+            $Script:Failure.
+                File |
+                Should -Be 'D:\repo\Tests\Suite.Tests.ps1'
+
+            $Script:Failure.
+                Line |
+                Should -Be 7
         }
 
         It 'carries the error message' {
 
-            $Script:Failure.Messages | Should -Be @('Expected 0, but got 1.')
+            $Script:Failure.
+                Messages |
+                Should -Be @('Expected 0, but got 1.')
         }
     }
 
@@ -139,10 +156,17 @@ Describe 'Get-PesterFailures' {
                 -StartLine 7 `
                 -ErrorMessages 'boom'
 
-            $failure = (Get-PesterFailures -Result (New-RunResultStub -FailedTests $failedTest))[0]
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedTests $failedTest))[0]
 
-            $failure.File | Should -Be 'D:\repo\Module\Code.ps1'
-            $failure.Line | Should -Be 99
+            $failure.
+                File |
+                Should -Be 'D:\repo\Module\Code.ps1'
+
+            $failure.
+                Line |
+                Should -Be 99
         }
     }
 
@@ -156,12 +180,16 @@ Describe 'Get-PesterFailures' {
                 -StartLine 7 `
                 -ErrorMessages "Expected strings to be the same.`r`nExpected: 'a'`nBut was:  'b'"
 
-            $failure = (Get-PesterFailures -Result (New-RunResultStub -FailedTests $failedTest))[0]
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedTests $failedTest))[0]
 
-            $failure.Messages | Should -Be @(
-                'Expected strings to be the same.'
-                "Expected: 'a'"
-                "But was:  'b'"
+            $failure.
+                Messages |
+                Should -Be @(
+                    'Expected strings to be the same.'
+                    "Expected: 'a'"
+                    "But was:  'b'"
             )
         }
     }
@@ -176,9 +204,16 @@ Describe 'Get-PesterFailures' {
                 -StartLine 7 `
                 -ErrorMessages 'The test threw.', 'The teardown threw.'
 
-            $failure = (Get-PesterFailures -Result (New-RunResultStub -FailedTests $failedTest))[0]
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedTests $failedTest))[0]
 
-            $failure.Messages | Should -Be @('The test threw.', 'The teardown threw.')
+            $failure.
+                Messages |
+                Should -Be @(
+                    'The test threw.'
+                    'The teardown threw.'
+            )
         }
     }
 
@@ -191,10 +226,18 @@ Describe 'Get-PesterFailures' {
                 -File 'D:\repo\Tests\Suite.Tests.ps1' `
                 -StartLine 7
 
-            $failure = (Get-PesterFailures -Result (New-RunResultStub -FailedTests $failedTest))[0]
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedTests $failedTest))[0]
 
-            $failure.Name | Should -Be 'Suite.never ran'
-            $failure.Messages.Count | Should -Be 0
+            $failure.
+                Name |
+                Should -Be 'Suite.never ran'
+
+            $failure.
+                Messages.
+                Count |
+                Should -Be 0
         }
     }
 
@@ -208,13 +251,29 @@ Describe 'Get-PesterFailures' {
                 -StartLine 5 `
                 -ErrorMessages 'AfterAll threw.'
 
-            $failure = (Get-PesterFailures -Result (New-RunResultStub -FailedBlocks $failedBlock))[0]
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedBlocks $failedBlock))[0]
 
-            $failure.Kind | Should -Be 'setup or teardown'
-            $failure.Name | Should -Be 'Suite.with a database'
-            $failure.File | Should -Be 'D:\repo\Tests\Suite.Tests.ps1'
-            $failure.Line | Should -Be 5
-            $failure.Messages | Should -Be @('AfterAll threw.')
+            $failure.
+                Kind |
+                Should -Be 'setup or teardown'
+
+            $failure.
+                Name |
+                Should -Be 'Suite.with a database'
+
+            $failure.
+                File |
+                Should -Be 'D:\repo\Tests\Suite.Tests.ps1'
+
+            $failure.
+                Line |
+                Should -Be 5
+
+            $failure.
+                Messages |
+                Should -Be @('AfterAll threw.')
         }
     }
 
@@ -226,13 +285,29 @@ Describe 'Get-PesterFailures' {
                 -Item 'D:\repo\Tests\Broken.Tests.ps1' `
                 -ErrorMessage 'Missing closing brace.'
 
-            $failure = (Get-PesterFailures -Result (New-RunResultStub -FailedContainers $failedContainer))[0]
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub `
+                    -FailedContainers $failedContainer))[0]
 
-            $failure.Kind | Should -Be 'test file that did not load'
-            $failure.Name | Should -Be 'D:\repo\Tests\Broken.Tests.ps1'
-            $failure.File | Should -Be 'D:\repo\Tests\Broken.Tests.ps1'
-            $failure.Line | Should -Be 0
-            $failure.Messages | Should -Be @('Missing closing brace.')
+            $failure.
+                Kind |
+                Should -Be 'test file that did not load'
+
+            $failure.
+                Name |
+                Should -Be 'D:\repo\Tests\Broken.Tests.ps1'
+
+            $failure.
+                File |
+                Should -Be 'D:\repo\Tests\Broken.Tests.ps1'
+
+            $failure.
+                Line |
+                Should -Be 0
+
+            $failure.
+                Messages |
+                Should -Be @('Missing closing brace.')
         }
     }
 
@@ -259,9 +334,76 @@ Describe 'Get-PesterFailures' {
                 -FailedBlocks $failedBlock `
                 -FailedContainers $failedContainer
 
-            $failures = Get-PesterFailures -Result $result
+            $failures = Get-PesterFailures `
+                -Result $result
 
-            $failures.Kind | Should -Be @('test', 'setup or teardown', 'test file that did not load')
+            $failures.
+                Kind |
+                Should -Be @('test', 'setup or teardown', 'test file that did not load')
+        }
+    }
+
+    Context 'the run saw the repo under another root than the reader does' {
+
+        BeforeEach {
+
+            # Marks what it was given, so each test sees which paths were converted, and with which roots.
+            Mock ConvertTo-ReportPath { "converted from $RunRoot to $ReportRoot`: $Path" }
+        }
+
+        It 'gives the place of a failed test as the reader knows it' {
+
+            $failedTest = New-PathNamedFailureStub `
+                -ExpandedPath 'Suite.fails' `
+                -File '/repo/Tests/Suite.Tests.ps1' `
+                -StartLine 7 `
+                -ErrorMessages 'boom'
+
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub -FailedTests $failedTest) `
+                -RunRoot '/repo' `
+                -ReportRoot '/work/Repo')[0]
+
+            $failure.
+                File |
+                Should -Be 'converted from /repo to /work/Repo: /repo/Tests/Suite.Tests.ps1'
+        }
+
+        It 'leaves the name of a failed test alone: it is no path' {
+
+            $failedTest = New-PathNamedFailureStub `
+                -ExpandedPath 'Suite.fails' `
+                -File '/repo/Tests/Suite.Tests.ps1' `
+                -StartLine 7
+
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub -FailedTests $failedTest) `
+                -RunRoot '/repo' `
+                -ReportRoot '/work/Repo')[0]
+
+            $failure.
+                Name |
+                Should -Be 'Suite.fails'
+        }
+
+        It 'gives both the name and the place of a test file that did not load as the reader knows them' {
+
+            $failedContainer = New-FailedContainerStub `
+                -Item '/repo/Tests/Broken.Tests.ps1' `
+                -ErrorMessage 'Missing closing brace.'
+
+            $failure = (Get-PesterFailures `
+                -Result (New-RunResultStub -FailedContainers $failedContainer) `
+                -RunRoot '/repo' `
+                -ReportRoot '/work/Repo')[0]
+
+            $failure.
+                Name |
+                Should -BeLike 'converted from /repo to /work/Repo: *Broken.Tests.ps1'
+
+            $failure.
+                File |
+                Should -Be $failure.Name
         }
     }
 

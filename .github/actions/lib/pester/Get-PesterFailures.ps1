@@ -13,13 +13,20 @@
 #
 #   Result takes the object Invoke-Pester returns when Run.PassThru is set.
 #
-#   Depends on Get-PesterFailureLocation being dot-sourced into the same scope.
+#   RunRoot and ReportRoot, given together, say where the run saw the repo
+#   and where whoever reads the list has it: every path in the list is then
+#   one the reader can open.
+#
+#   Depends on ConvertTo-ReportPath and Get-PesterFailureLocation
+#   being dot-sourced into the same scope.
 #
 function Get-PesterFailures {
 
     [OutputType([object[]])]
     param(
-        [object] $Result
+        [object] $Result,
+        [string] $RunRoot = '',
+        [string] $ReportRoot = ''
     )
 
     if ($null -eq $Result) {
@@ -65,6 +72,7 @@ function Get-PesterFailures {
             [PSCustomObject] @{
                 Kind = $failure.Kind
                 Name = $failure.Source.ExpandedPath
+                NameIsPath = $false
                 ErrorRecord = $failure.Source.ErrorRecord
 
                 StartFile = $scriptBlock `
@@ -84,6 +92,7 @@ function Get-PesterFailures {
             [PSCustomObject] @{
                 Kind = $containerKind
                 Name = "$($container.Item)"
+                NameIsPath = $true
                 ErrorRecord = $container.ErrorRecord
                 StartFile = "$($container.Item)"
                 StartLine = $noLine
@@ -98,14 +107,31 @@ function Get-PesterFailures {
             -FallbackFile $failure.StartFile `
             -FallbackLine $failure.StartLine
 
+        # Converted here, once, so the recap and the annotations name the same path.
+        $reportFile = ConvertTo-ReportPath `
+            -Path $location.File `
+            -RunRoot $RunRoot `
+            -ReportRoot $ReportRoot
+
+        $reportName = $failure.NameIsPath `
+            ? (ConvertTo-ReportPath `
+                -Path $failure.Name `
+                -RunRoot $RunRoot `
+                -ReportRoot $ReportRoot) `
+            : $failure.Name
+
         [PSCustomObject] @{
             Kind = $failure.Kind
-            Name = $failure.Name
-            File = $location.File
+            Name = $reportName
+            File = $reportFile
             Line = $location.Line
             Messages = @(
                 foreach ($errorRecord in $failure.ErrorRecord) {
-                    $errorRecord.Exception.Message -split $lineBreakPattern
+
+                    $errorRecord.
+                        Exception.
+                        Message `
+                        -split $lineBreakPattern
                 }
             )
         }

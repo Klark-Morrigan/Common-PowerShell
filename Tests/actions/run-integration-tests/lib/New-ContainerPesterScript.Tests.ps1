@@ -135,6 +135,32 @@ Describe 'New-ContainerPesterScript' {
         }
     }
 
+    Context 'a host repo root' {
+
+        BeforeAll {
+
+            $Script:MappedScript = New-ContainerPesterScript `
+                -TestPath '/repo/Tests/Integration.DockerHost/Foo.Tests.ps1' `
+                -HostRepoRoot "D:\a\It's\Repo"
+        }
+
+        # A failure inside the container is at a container path,
+        # which names no file for whoever reads the report on the host.
+        It 'tells the run where the container and the host each see the repo' {
+
+            $Script:MappedScript.
+                Contains("-RunRoot '$($Script:Contract.RepoPath)' -ReportRoot 'D:\a\It''s\Repo'") |
+                Should -BeTrue
+        }
+
+        It 'is still a script PowerShell can parse' {
+
+            Get-ScriptParseErrorCount `
+                -ScriptText $Script:MappedScript |
+                Should -Be 0
+        }
+    }
+
     Context 'a module tests root' {
 
         It 'sets MODULE_TESTS_ROOT before the run' {

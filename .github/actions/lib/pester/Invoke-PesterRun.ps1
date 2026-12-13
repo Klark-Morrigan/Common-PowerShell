@@ -7,6 +7,12 @@
 #   Returns the count of failed tests, failed setup or teardown blocks and test files that did not load:
 #   zero means the run passed.
 #
+#   RunRoot and ReportRoot are for a run that sees the repo somewhere other
+#   than its reader does, such as a run inside a container:
+#   where the run sees the repo, and where the reader has it.
+#
+#   Given both, the failures are reported at paths the reader can open.
+#
 #   Depends on every function in this folder, and on Format-GitHubErrorAnnotation,
 #   being dot-sourced into the same scope.
 #
@@ -15,7 +21,9 @@ function Invoke-PesterRun {
     [OutputType([int])]
     param(
         [string[]] $Path,
-        [string] $TestResultPath = ''
+        [string] $TestResultPath = '',
+        [string] $RunRoot = '',
+        [string] $ReportRoot = ''
     )
 
     $null = Install-RequiredPester
@@ -41,7 +49,11 @@ function Invoke-PesterRun {
     }
 
     $result = Invoke-Pester -Configuration $config
-    $failures = Get-PesterFailures -Result $result
+
+    $failures = Get-PesterFailures `
+        -Result $result `
+        -RunRoot $RunRoot `
+        -ReportRoot $ReportRoot
 
     # Ahead of the recap, so the recap still closes the log.
     if ($env:GITHUB_ACTIONS -eq 'true') {

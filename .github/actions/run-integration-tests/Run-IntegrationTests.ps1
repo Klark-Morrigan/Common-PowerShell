@@ -219,12 +219,13 @@ $runs = @(
 
 $pester = Install-RequiredPester
 
-$volumes = @(
-    "${resolvedRoot}:$($contract.RepoPath)"
-    "$((Resolve-Path $PSScriptRoot).Path):$($contract.SharedTestsPath)"
-    "$((Resolve-Path $sharedLibDir).Path):$($contract.ActionsLibPath)"
-    "$($pester.ModuleBase):$($contract.ModulesPath)/Pester/$($pester.Version)"
-)
+# Container path to the host path mounted there.
+$mounts = [ordered]@{
+    $contract.RepoPath = $resolvedRoot
+    $contract.SharedTestsPath = (Resolve-Path $PSScriptRoot).Path
+    $contract.ActionsLibPath = (Resolve-Path $sharedLibDir).Path
+    "$($contract.ModulesPath)/Pester/$($pester.Version)" = $pester.ModuleBase
+}
 
 # ---------------------------------------------------------------------------
 # Run each test file in a container of its own, then close on the summary.
@@ -243,7 +244,7 @@ foreach ($run in $runs) {
     $exitCodesByName[$run.Name] = Invoke-ContainerTestRun `
         -TestPath $run.TestPath `
         -DockerImage $DockerImage `
-        -Volumes $volumes `
+        -Mounts $mounts `
         -ModuleTestsRoot $run.ModuleTestsRoot
 }
 

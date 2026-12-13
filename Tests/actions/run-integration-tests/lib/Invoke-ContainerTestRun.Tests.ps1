@@ -31,7 +31,10 @@ Describe 'Invoke-ContainerTestRun' {
             Invoke-ContainerTestRun `
                 -TestPath '/repo/Tests/Integration.DockerHost/Foo.Tests.ps1' `
                 -DockerImage 'example/powershell:1.2' `
-                -Volumes 'C:\repo:/repo', 'C:\lib:/actions-lib'
+                -Mounts ([ordered]@{
+                    '/repo' = 'C:\repo'
+                    '/actions-lib' = 'C:\lib'
+                })
         }
 
         It 'runs a container that is removed when it ends' {
@@ -42,7 +45,7 @@ Describe 'Invoke-ContainerTestRun' {
                     '--rm')
         }
 
-        It 'mounts every volume it is given' {
+        It 'mounts every host path at its container path' {
 
             ($Script:DockerArguments `
                 -join ' ') |
@@ -76,6 +79,17 @@ Describe 'Invoke-ContainerTestRun' {
                         -and $ModuleTestsRoot -eq ''
                 }
         }
+
+        # The script needs it to name a failure's file as the host knows it.
+        It 'tells the script where the host keeps the repo' {
+
+            Should -Invoke New-ContainerPesterScript `
+                -Times 1 `
+                -Exactly `
+                -ParameterFilter {
+                    $HostRepoRoot -eq 'C:\repo'
+                }
+        }
     }
 
     Context 'a module tests root' {
@@ -85,7 +99,7 @@ Describe 'Invoke-ContainerTestRun' {
             Invoke-ContainerTestRun `
                 -TestPath '/shared/Module.Tests.ps1' `
                 -DockerImage 'example/powershell:1.2' `
-                -Volumes 'C:\repo:/repo' `
+                -Mounts @{ '/repo' = 'C:\repo' } `
                 -ModuleTestsRoot '/repo/My.Module'
 
             Should -Invoke New-ContainerPesterScript `
@@ -106,7 +120,7 @@ Describe 'Invoke-ContainerTestRun' {
             Invoke-ContainerTestRun `
                 -TestPath '/repo/Tests/Integration.DockerHost/Foo.Tests.ps1' `
                 -DockerImage 'example/powershell:1.2' `
-                -Volumes 'C:\repo:/repo' |
+                -Mounts @{ '/repo' = 'C:\repo' } |
                 Should -Be $_
         }
     }

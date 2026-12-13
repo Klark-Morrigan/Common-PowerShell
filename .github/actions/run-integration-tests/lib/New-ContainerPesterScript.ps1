@@ -3,9 +3,14 @@
 # run one test file through them,
 # and end on an exit code that tells failed tests apart from a run that could not happen.
 #
-#   Every path is a container path.
+#   TestPath and ModuleTestsRoot are container paths.
 #
 #   ModuleTestsRoot, when given, tells the shared Module.Tests.ps1 where the module is.
+#
+#   HostRepoRoot is where the host keeps the repo.
+#
+#   A failure inside the container is at a container path, which names no file on the host;
+#   with the host's root, the run reports each failure at the path the host knows it by.
 #
 #   The script holds no double quote:
 #   it reaches the container as one command-line argument,
@@ -18,7 +23,8 @@ function New-ContainerPesterScript {
     [OutputType([string])]
     param(
         [string] $TestPath,
-        [string] $ModuleTestsRoot = ''
+        [string] $ModuleTestsRoot = '',
+        [string] $HostRepoRoot = ''
     )
 
     $contract = Get-ContainerRunContract
@@ -40,6 +46,8 @@ function New-ContainerPesterScript {
     $annotationFormatter = & $quoteLiteral "$($contract.ActionsLibPath)/Format-GitHubErrorAnnotation.ps1"
     $pesterLibPath = & $quoteLiteral "$($contract.ActionsLibPath)/pester"
     $testPath = & $quoteLiteral $TestPath
+    $containerRepoRoot = & $quoteLiteral $contract.RepoPath
+    $hostRepoRoot = & $quoteLiteral $HostRepoRoot
 
     # The here-string expands the values above here, on the host.
     #
@@ -55,7 +63,7 @@ try {
         . `$pesterFunctionFile.FullName
     }
 $moduleTestsRootLine
-    `$failureCount = Invoke-PesterRun -Path $testPath
+    `$failureCount = Invoke-PesterRun -Path $testPath -RunRoot $containerRepoRoot -ReportRoot $hostRepoRoot
 }
 catch {
     Write-Host ('The test run could not finish: ' + `$_.Exception.Message) -ForegroundColor Red
