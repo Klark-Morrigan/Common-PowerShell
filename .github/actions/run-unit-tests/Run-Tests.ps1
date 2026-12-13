@@ -3,44 +3,61 @@
     Runs unit tests for a PowerShell repo.
 
 .DESCRIPTION
-    Canonical implementation for the Infrastructure-* polyrepo family.
-    Called by the run-unit-tests composite action in CI, and by the
-    root-level Run-Tests.ps1 wrapper for local dev.
+    Called by the run-unit-tests composite action in CI,
+    and by the scripts\Run-Tests.ps1 wrapper for local dev,
+    so a local run and a CI run behave alike.
 
-    Installs Pester 5 if not already present, then runs every *.Tests.ps1
-    file found under <TestsRoot>\Tests\, excluding:
+    Installs the pinned Pester version when it is missing,
+    then runs every *.Tests.ps1 file found under <TestsRoot>\Tests\, excluding:
     - Tests\Integration.DockerHost\ - tests run inside a Docker container
       (see run-integration-tests action).
-    - Tests\Integration.DockerTarget\ - tests run on the host and connect
-      via SSH to a Docker container (see build-ssh-test-image action).
+    - Tests\Integration.DockerTarget\ - tests run on the host and connect via SSH to a Docker container
+      (see run-ssh-integration-tests action).
+
+    The run ends with a list of everything that failed,
+    and fails on a failed test, a throwing BeforeAll or AfterAll, and a test file that does not load.
+
+    A repo with no tests passes.
 
     Also injects the shared Module.Tests.ps1 from this action directory,
-    which verifies that every Public\*.ps1 file is registered in the module
-    manifest and psm1. Requires the repo to follow the convention:
-    a single subdirectory whose name matches its .psd1 (e.g.
-    Common.PowerShell\Common.PowerShell.psd1). If no such directory
-    is found the shared test is skipped silently.
+    which verifies that every Public\*.ps1 file is registered in the module manifest and psm1.
+
+    Requires the repo to follow the convention:
+    a single subdirectory whose name matches its .psd1
+    (e.g. Common.PowerShell\Common.PowerShell.psd1).
+
+    If no such directory is found,
+    the shared test is skipped, and the run says so.
 
 .PARAMETER TestsRoot
-    Root directory of the repo under test. Tests\ must be a direct child.
+    Root directory of the repo under test.
+
+    Tests\ must be a direct child.
 
 .PARAMETER LogPath
-    When set, every output stream of the run is redirected into this file
-    instead of the console, and old logs in the same directory are pruned
-    (see -LogRetention). Redirecting inside the script keeps the caller's
-    command line a single bare invocation with no redirection operator,
+    When set, every output stream of the run is redirected into this file instead of the console,
+    and old logs in the same directory are pruned (see -LogRetention).
+
+    Redirecting inside the script keeps the caller's command line a single bare invocation
+    with no redirection operator,
     which is the only shape an automated permission resolver can auto-allow.
-    Point this at a DEDICATED directory, not a shared TEMP root, or the
-    retention sweep will also consider neighbouring matching files.
+
+    Point this at a DEDICATED directory, not a shared TEMP root,
+    or the retention sweep will also consider neighbouring matching files.
 
 .PARAMETER LogRetention
     Most-recent log files to keep in the -LogPath directory after each run.
-    0 disables pruning. Ignored unless -LogPath is set.
+
+    0 disables pruning.
+
+    Ignored unless -LogPath is set.
 
 .PARAMETER LogRetentionFilter
-    Wildcard the retention sweep matches log files against. Narrow this when
-    -LogPath shares a directory with unrelated files. Ignored unless
-    -LogPath is set.
+    Wildcard the retention sweep matches log files against.
+
+    Narrow this when -LogPath shares a directory with unrelated files.
+
+    Ignored unless -LogPath is set.
 
 .EXAMPLE
     .\Run-Tests.ps1 `
@@ -49,10 +66,10 @@
 .EXAMPLE
     .\Run-Tests.ps1 `
         -TestsRoot C:\a_Code\Infrastructure-Wsl `
-        -LogPath   C:\Temp\ps-tests\wsl.log
+        -LogPath C:\Temp\ps-tests\wsl.log
 
-    Runs silently, capturing all output to wsl.log and keeping the 10 most
-    recent *.log files in C:\Temp\ps-tests.
+    Runs silently, capturing all output to wsl.log
+    and keeping the 10 most recent *.log files in C:\Temp\ps-tests.
 #>
 
 param(
@@ -68,15 +85,32 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Find-ModuleDirectory.ps1'))
-. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Get-PesterFailureCount.ps1'))
-. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Write-PesterFailureRecap.ps1'))
+# ---------------------------------------------------------------------------
+# Functions every action shares, one per file under ..\lib\.
+#
+# Those under ..\lib\pester\ are how every test runner runs Pester;
+# the loop loads the whole folder,
+# so a function added there needs no line here.
+# ---------------------------------------------------------------------------
+
+$sharedLibDir = [IO.Path]::Combine($PSScriptRoot, '..', 'lib')
+
+. ([IO.Path]::Combine($sharedLibDir, 'Find-ModuleDirectory.ps1'))
+. ([IO.Path]::Combine($sharedLibDir, 'Format-GitHubErrorAnnotation.ps1'))
+
+$pesterFunctionFiles = Get-ChildItem `
+    -LiteralPath ([IO.Path]::Combine($sharedLibDir, 'pester')) `
+    -Filter '*.ps1'
+
+foreach ($pesterFunctionFile in $pesterFunctionFiles) {
+    . $pesterFunctionFile.FullName
+}
 
 # ---------------------------------------------------------------------------
-# Helper functions - one per file under lib\, dot-sourced so they are available
-# both to the main block below and to unit tests that dot-source this script.
-# They take sibling-file paths as parameters rather than deriving them from
-# $PSScriptRoot, which inside a dot-sourced function would resolve to lib\.
+# This action's own functions, one per file under lib\.
+#
+# They take sibling-file paths as parameters rather than deriving them from $PSScriptRoot,
+# which inside a function dot-sourced from lib\ would resolve to lib\.
 # ---------------------------------------------------------------------------
 
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-UnitTestFiles.ps1'))
@@ -84,17 +118,13 @@ $ErrorActionPreference = 'Stop'
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Limit-TestLogRetention.ps1'))
 
 # ---------------------------------------------------------------------------
-# Main execution - skipped when dot-sourced for unit testing.
+# Main execution - skipped when dot-sourced.
 # ---------------------------------------------------------------------------
 
 if ($MyInvocation.InvocationName -ne '.') {
 
-    # Set by Invoke-UnitTestRun, possibly from inside an output redirect, which
-    # is why it is a script-scoped variable and not the function's return value.
-    $script:UnitTestFailureCount = 0
-
-    # Resolved here, where $PSScriptRoot is the action directory, then injected
-    # into the helpers (which live under lib\ and cannot derive them safely).
+    # Resolved here, where $PSScriptRoot is the action directory,
+    # then injected into the helpers (which live under lib\ and cannot derive them safely).
     $sharedModuleTest = [IO.Path]::Combine($PSScriptRoot, 'Module.Tests.ps1')
 
     # run-unit-tests -> actions -> .github -> <repo root> -> module Public dir.
@@ -111,10 +141,9 @@ if ($MyInvocation.InvocationName -ne '.') {
 
         # Self-logging mode.
         #
-        # Redirect every stream of the run into $LogPath here,
-        # inside the script, so the CALLER's command stays a single bare
-        # `& '...Run-Tests.ps1' -TestsRoot ... -LogPath ...` with no redirection
-        # operator.
+        # Redirect every stream of the run into $LogPath here, inside the script,
+        # so the CALLER's command stays a single bare `& '...Run-Tests.ps1' -TestsRoot ... -LogPath ...`
+        # with no redirection operator.
         #
         # That bare shape is the only one a command-permission resolver
         # can safely auto-allow, so repeated runs stop prompting.
@@ -132,7 +161,14 @@ if ($MyInvocation.InvocationName -ne '.') {
                 Out-Null
         }
 
-        & { Invoke-UnitTestRun `
+        # The assignment takes the count off the output
+        # before the redirect can send it to the file with everything else.
+        #
+        # It is script-scoped so that it outlives the block the redirect needs.
+        #
+        & {
+
+            $script:FailureCount = Invoke-UnitTestRun `
                 -TestsRoot $TestsRoot `
                 -SharedModuleTestPath $sharedModuleTest
         } *> $LogPath
@@ -143,17 +179,18 @@ if ($MyInvocation.InvocationName -ne '.') {
             -MaxItems $LogRetention `
             -RetainedItemHelperPath $retainedItemHelper
 
-        # One concise line to the console (the only output the caller sees in
-        # log mode), so pass/fail is known without opening the log.
-        Write-Host "Unit tests complete - $($script:UnitTestFailureCount) failed. Log: $LogPath"
+        # One concise line to the console (the only output the caller sees in log mode),
+        # so pass/fail is known without opening the log.
+        Write-Host "Unit tests complete - $script:FailureCount failed. Log: $LogPath"
     }
     else {
-        Invoke-UnitTestRun `
+
+        $script:FailureCount = Invoke-UnitTestRun `
             -TestsRoot $TestsRoot `
             -SharedModuleTestPath $sharedModuleTest
     }
 
-    if ($script:UnitTestFailureCount -gt 0) {
+    if ($script:FailureCount -gt 0) {
         exit 1
     }
     exit 0

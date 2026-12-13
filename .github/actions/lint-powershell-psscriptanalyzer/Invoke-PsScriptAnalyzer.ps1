@@ -55,6 +55,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # Shared lint functions, one per file under ..\lib\.
+. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Format-GitHubErrorAnnotation.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Get-LintExcludePatterns.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Test-LintPathExcluded.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Write-LintReport.ps1'))

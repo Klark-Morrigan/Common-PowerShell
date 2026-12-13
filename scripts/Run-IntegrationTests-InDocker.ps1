@@ -4,12 +4,14 @@
 
 .DESCRIPTION
     Thin wrapper around the shared Run-IntegrationTests.ps1 action script.
-    Each test file runs inside its own PowerShell Docker container; the
-    host environment is not affected.
+
+    Each test file runs inside its own PowerShell Docker container;
+    the host environment is not affected.
 
 .PARAMETER DockerImage
-    Docker image to run tests in. Defaults to
-    mcr.microsoft.com/powershell:latest.
+    Docker image to run tests in.
+
+    Defaults to mcr.microsoft.com/powershell:latest.
 
 .EXAMPLE
     .\Run-IntegrationTests-InDocker.ps1
@@ -19,9 +21,16 @@ param(
     [string] $DockerImage = 'mcr.microsoft.com/powershell:latest'
 )
 
-# Repo root is one level up now that this script lives under scripts\.
+# This script lives in scripts\, one level under the repo root.
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
-& ([IO.Path]::Combine($repoRoot, '.github', 'actions', 'run-integration-tests', 'Run-IntegrationTests.ps1')) `
-    -TestsRoot   $repoRoot `
+$sharedRunner = [IO.Path]::Combine(
+    $repoRoot,
+    '.github',
+    'actions',
+    'run-integration-tests',
+    'Run-IntegrationTests.ps1')
+
+& $sharedRunner `
+    -TestsRoot $repoRoot `
     -DockerImage $DockerImage

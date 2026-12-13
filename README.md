@@ -897,29 +897,11 @@ Common-PowerShell/
 |  |     `- Export-PhaseTimingTreeIfRequested.ps1  # 2-level compat shim (self-guarding opt-in export)
 |  |- Common.PowerShell.psm1        # Dot-sources Public\ (recursively); exports Public functions
 |  `- Common.PowerShell.psd1        # Module manifest (version, GUID, exports)
-|- Tests/                               # One .Tests.ps1 per Public\ fn, mirroring its layout (Retry\, ...)
-|  |- ...                               #   plus these CI-helper tests with no Public\ counterpart:
-|  |- Find-IntegrationTests.Tests.ps1   # Shared CI helper tests
-|  |- Get-UnitTestFiles.Tests.ps1       # run-unit-tests\lib helper
-|  |- Invoke-Publish.Tests.ps1
-|  |- Invoke-TagFromManifest.Tests.ps1
-|  |- Limit-TestLogRetention.Tests.ps1  # run-unit-tests\lib helper (+ .IntegrationTests)
-|  |- Run-IntegrationTests.Tests.ps1
-|  |- Test-ManifestVersionIsNew.Tests.ps1 # check-version-is-new gate helper tests
-|  |- Test-NoBareReturnEmptyArray.Tests.ps1
-|  |- Test-PowerShellParses.Tests.ps1   # Syntax-gate lint helper tests
-|  |- Invoke-PsScriptAnalyzer.Tests.ps1 # PSScriptAnalyzer-gate lint helper tests
-|  |- Get-ModuleVersionStatus.Tests.ps1 # scripts\ version status report tests
-|  |- Publish.Tests.ps1                 # scripts\ local publish tests
-|  |- Find-ModuleDirectory.Tests.ps1    # .github\actions\lib function tests, one file per function
-|  |- Get-LatestChangelogVersion.Tests.ps1
-|  |- Get-LintExcludePatterns.Tests.ps1
-|  |- Get-LintFiles.Tests.ps1
-|  |- Get-PesterFailureCount.Tests.ps1
-|  |- Test-LintPathExcluded.Tests.ps1
-|  |- Test-ModuleVersionPublished.Tests.ps1
-|  |- Write-LintReport.Tests.ps1
-|  |- Write-PesterFailureRecap.Tests.ps1
+|- Tests/                               # One .Tests.ps1 per function, in a tree that mirrors the code's
+|  |- *.Tests.ps1, Retry/, Timing/      #   Mirrors Common.PowerShell\Public\
+|  |- actions/                          #   Mirrors .github\actions\: one folder per action, lib\ for shared functions
+|  |  `- Fixtures/                      #     What several of those suites share
+|  |- scripts/                          #   Mirrors scripts\
 |  `- Integration.DockerHost/           # Integration tests - run in Docker only
 |- .github/
 |  |- actions/                          # Reusable composite actions (canonical)
@@ -934,22 +916,40 @@ Common-PowerShell/
 |  |  |  |- Module.Tests.ps1                  #   Shared module-registration test (injected)
 |  |  |  `- lib/                              #   Helpers, one per file, dot-sourced
 |  |  |     |- Get-UnitTestFiles.ps1             #     Discovers unit test files (excludes Docker dirs)
-|  |  |     |- Invoke-UnitTestRun.ps1            #     Installs Pester, runs discovered tests
+|  |  |     |- Invoke-UnitTestRun.ps1            #     Picks the unit tests of a repo and runs them
 |  |  |     `- Limit-TestLogRetention.ps1        #     Prunes old logs via Limit-RetainedItem
-|  |  |- run-integration-tests/
-|  |  |- run-ssh-integration-tests/
+|  |  |- run-integration-tests/            # Docker integration test runner (canonical): one container per test file
+|  |  |  |- Run-IntegrationTests.ps1          #   Entry point: lists the runs, mounts what they read, closes on the summary
+|  |  |  |- Module.Tests.ps1                  #   Shared module-exports test (injected)
+|  |  |  `- lib/                              #   Helpers, one per file, dot-sourced
+|  |  |     |- ConvertTo-TestFileInfos.ps1       #     Test files the workflow's scan step already found
+|  |  |     |- Get-ContainerRelativePath.ps1     #     A host path as the container sees it
+|  |  |     |- Get-ContainerRunContract.ps1      #     Mount paths and exit codes the host and the container agree on
+|  |  |     |- Invoke-ContainerTestRun.ps1       #     Runs one test file in a container, returns its exit code
+|  |  |     |- New-ContainerPesterScript.ps1     #     The script that container runs
+|  |  |     `- Write-ContainerRunSummary.ps1     #     Names failed files apart from files that could not run
+|  |  |- run-ssh-integration-tests/        # SSH integration test runner (canonical): Pester on the host, target in a container
+|  |  |  `- Run-SshIntegrationTests.ps1       #   Entry point
 |  |  |- scan-integration-tests/
 |  |  |- tag-from-manifest/
 |  |  `- lib/                             # Functions several actions share, one per file, dot-sourced
 |  |     |- Find-ModuleDirectory.ps1        #   The module root: the subdirectory named like its .psd1
+|  |     |- Format-GitHubErrorAnnotation.ps1 #  One GitHub error annotation, escaped, for a lint hit or a test failure
 |  |     |- Get-LatestChangelogVersion.ps1  #   The topmost released version in CHANGELOG.md
 |  |     |- Get-LintExcludePatterns.ps1     #   Paths no lint scans (the staged .powershell-common/)
 |  |     |- Get-LintFiles.ps1               #   Files to lint, by extension, exclusions applied
-|  |     |- Get-PesterFailureCount.ps1      #   How much failed in a test run: tests, setup or teardown, test files that did not load
 |  |     |- Test-LintPathExcluded.ps1       #   Whether a path falls under an exclusion
 |  |     |- Test-ModuleVersionPublished.ps1 #   Whether a module version is already on PSGallery
 |  |     |- Write-LintReport.ps1            #   Prints the verdict and each annotation with its file and line, returns the exit code
-|  |     `- Write-PesterFailureRecap.ps1    #   Lists each of those failures at the end of a test run
+|  |     `- pester/                         #   How every test runner runs Pester; each runner loads the whole folder
+|  |        |- Find-RequiredPester.ps1         #     The installed copy of the pinned Pester version, if any
+|  |        |- Get-PesterFailureLocation.ps1   #     The file and line a failure's error points at
+|  |        |- Get-PesterFailures.ps1          #     Everything that failed: tests, setup or teardown, test files that did not load
+|  |        |- Get-RequiredPesterVersion.ps1   #     The one pinned Pester version
+|  |        |- Install-RequiredPester.ps1      #     Installs that version when it is missing
+|  |        |- Invoke-PesterRun.ps1            #     Runs Pester, reports the failures, returns how many there were
+|  |        |- Write-PesterFailureAnnotations.ps1 #  One GitHub error annotation per failure
+|  |        `- Write-PesterFailureRecap.ps1    #     Lists the failures at the end of the run
 |  `- workflows/                       # Reusable workflows (canonical)
 |     |- ci-powershell.yml                # unit + integration (Docker) jobs; integration needs unit
 |     |- tag.yml
@@ -968,8 +968,8 @@ Common-PowerShell/
 |  |- Find-GitBashExecutable.ps1     # Helper dot-sourced by Publish-VersionTags
 |  |- Get-ModuleVersionStatus.ps1  # Reports a module's manifest, changelog and PSGallery versions against the release gates
 |  |- Run-Tests.ps1          # Runs Pester unit tests locally (thin wrapper)
-|  |- Run-IntegrationTests-InDocker.ps1  # Integration tests in Docker
-|  |- Run-IntegrationTests-AgainstDockerTarget.ps1
+|  |- Run-IntegrationTests-InDocker.ps1  # Integration tests in Docker (thin wrapper)
+|  |- Run-IntegrationTests-AgainstDockerTarget.ps1  # Builds the SSH test image when missing, then runs the SSH integration tests
 |  |- run-ci-yaml-and-bash.sh / .bat     # PRIMARY local entry: full lint suite + bats tests -> Common-Automation
 |  |- run-lint-yaml-and-bash.sh / .bat   # Lint half only (shellcheck/actionlint/action-validator/yamllint/ansible-lint)
 |  |- run-tests-bash.sh / .bat           # Bats test half only -> Common-Automation
