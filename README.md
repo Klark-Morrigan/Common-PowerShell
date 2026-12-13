@@ -904,6 +904,7 @@ Common-PowerShell/
 |  |- Invoke-Publish.Tests.ps1
 |  |- Invoke-TagFromManifest.Tests.ps1
 |  |- Limit-TestLogRetention.Tests.ps1  # run-unit-tests\lib helper (+ .IntegrationTests)
+|  |- Write-FailedTestRecap.Tests.ps1   # run-unit-tests\lib helper
 |  |- Run-IntegrationTests.Tests.ps1
 |  |- Test-ManifestVersionIsNew.Tests.ps1 # check-version-is-new gate helper tests
 |  |- Test-NoBareReturnEmptyArray.Tests.ps1
@@ -933,7 +934,8 @@ Common-PowerShell/
 |  |  |  `- lib/                              #   Helpers, one per file, dot-sourced
 |  |  |     |- Get-UnitTestFiles.ps1             #     Discovers unit test files (excludes Docker dirs)
 |  |  |     |- Invoke-UnitTestRun.ps1            #     Installs Pester, runs discovered tests
-|  |  |     `- Limit-TestLogRetention.ps1        #   Prunes old logs via Limit-RetainedItem
+|  |  |     |- Limit-TestLogRetention.ps1        #     Prunes old logs via Limit-RetainedItem
+|  |  |     `- Write-FailedTestRecap.ps1         #     Lists every failed test at the end of the run
 |  |  |- run-integration-tests/
 |  |  |- run-ssh-integration-tests/
 |  |  |- scan-integration-tests/

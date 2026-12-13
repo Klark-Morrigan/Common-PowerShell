@@ -43,11 +43,13 @@
     -LogPath is set.
 
 .EXAMPLE
-    .\Run-Tests.ps1 -TestsRoot C:\a_Code\Infrastructure-Secrets
+    .\Run-Tests.ps1 `
+        -TestsRoot C:\a_Code\Infrastructure-Secrets
 
 .EXAMPLE
-    .\Run-Tests.ps1 -TestsRoot C:\a_Code\Infrastructure-Wsl `
-                    -LogPath   C:\Temp\ps-tests\wsl.log
+    .\Run-Tests.ps1 `
+        -TestsRoot C:\a_Code\Infrastructure-Wsl `
+        -LogPath   C:\Temp\ps-tests\wsl.log
 
     Runs silently, capturing all output to wsl.log and keeping the 10 most
     recent *.log files in C:\Temp\ps-tests.
@@ -78,6 +80,7 @@ $ErrorActionPreference = 'Stop'
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-UnitTestFiles.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Invoke-UnitTestRun.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Limit-TestLogRetention.ps1'))
+. ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Write-FailedTestRecap.ps1'))
 
 # ---------------------------------------------------------------------------
 # Main execution - skipped when dot-sourced for unit testing.
@@ -91,42 +94,66 @@ if ($MyInvocation.InvocationName -ne '.') {
 
     # Resolved here, where $PSScriptRoot is the action directory, then injected
     # into the helpers (which live under lib\ and cannot derive them safely).
-    $sharedModuleTest   = [IO.Path]::Combine($PSScriptRoot, 'Module.Tests.ps1')
+    $sharedModuleTest = [IO.Path]::Combine($PSScriptRoot, 'Module.Tests.ps1')
+
     # run-unit-tests -> actions -> .github -> <repo root> -> module Public dir.
-    $retainedItemHelper = [IO.Path]::Combine($PSScriptRoot, '..', '..', '..',
-        'Common.PowerShell', 'Public', 'Limit-RetainedItem.ps1')
+    $retainedItemHelper = [IO.Path]::Combine(
+        $PSScriptRoot,
+        '..',
+        '..',
+        '..',
+        'Common.PowerShell',
+        'Public',
+        'Limit-RetainedItem.ps1')
 
     if ($LogPath) {
-        # Self-logging mode. Redirect every stream of the run into $LogPath here,
+
+        # Self-logging mode.
+        #
+        # Redirect every stream of the run into $LogPath here,
         # inside the script, so the CALLER's command stays a single bare
         # `& '...Run-Tests.ps1' -TestsRoot ... -LogPath ...` with no redirection
-        # operator. That bare shape is the only one a command-permission resolver
-        # can safely auto-allow, so repeated runs stop prompting. The captured
-        # log is read back afterwards (e.g. by read-log-tail).
+        # operator.
+        #
+        # That bare shape is the only one a command-permission resolver
+        # can safely auto-allow, so repeated runs stop prompting.
+        #
+        # The captured log is read back afterwards (e.g. by read-log-tail).
+        #
         $logDirectory = Split-Path -Parent $LogPath
-        if ($logDirectory -and -not (Test-Path -LiteralPath $logDirectory)) {
-            New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+        if ($logDirectory `
+                -and -not (Test-Path -LiteralPath $logDirectory)) {
+
+            New-Item `
+                -ItemType Directory `
+                -Path $logDirectory `
+                -Force |
+                Out-Null
         }
 
-        & {
-            Invoke-UnitTestRun -TestsRoot $TestsRoot `
-                               -SharedModuleTestPath $sharedModuleTest
+        & { Invoke-UnitTestRun `
+                -TestsRoot $TestsRoot `
+                -SharedModuleTestPath $sharedModuleTest
         } *> $LogPath
 
-        Limit-TestLogRetention -LogDirectory           $logDirectory `
-                               -Filter                 $LogRetentionFilter `
-                               -MaxItems               $LogRetention `
-                               -RetainedItemHelperPath $retainedItemHelper
+        Limit-TestLogRetention `
+            -LogDirectory $logDirectory `
+            -Filter $LogRetentionFilter `
+            -MaxItems $LogRetention `
+            -RetainedItemHelperPath $retainedItemHelper
 
         # One concise line to the console (the only output the caller sees in
         # log mode), so pass/fail is known without opening the log.
         Write-Host "Unit tests complete - $($script:UnitTestFailedCount) failed. Log: $LogPath"
     }
     else {
-        Invoke-UnitTestRun -TestsRoot $TestsRoot `
-                           -SharedModuleTestPath $sharedModuleTest
+        Invoke-UnitTestRun `
+            -TestsRoot $TestsRoot `
+            -SharedModuleTestPath $sharedModuleTest
     }
 
-    if ($script:UnitTestFailedCount -gt 0) { exit 1 }
+    if ($script:UnitTestFailedCount -gt 0) {
+        exit 1
+    }
     exit 0
 }
