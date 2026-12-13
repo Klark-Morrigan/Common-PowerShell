@@ -904,7 +904,6 @@ Common-PowerShell/
 |  |- Invoke-Publish.Tests.ps1
 |  |- Invoke-TagFromManifest.Tests.ps1
 |  |- Limit-TestLogRetention.Tests.ps1  # run-unit-tests\lib helper (+ .IntegrationTests)
-|  |- Write-FailedTestRecap.Tests.ps1   # run-unit-tests\lib helper
 |  |- Run-IntegrationTests.Tests.ps1
 |  |- Test-ManifestVersionIsNew.Tests.ps1 # check-version-is-new gate helper tests
 |  |- Test-NoBareReturnEmptyArray.Tests.ps1
@@ -916,9 +915,11 @@ Common-PowerShell/
 |  |- Get-LatestChangelogVersion.Tests.ps1
 |  |- Get-LintExcludePatterns.Tests.ps1
 |  |- Get-LintFiles.Tests.ps1
+|  |- Get-PesterFailureCount.Tests.ps1
 |  |- Test-LintPathExcluded.Tests.ps1
 |  |- Test-ModuleVersionPublished.Tests.ps1
 |  |- Write-LintReport.Tests.ps1
+|  |- Write-PesterFailureRecap.Tests.ps1
 |  `- Integration.DockerHost/           # Integration tests - run in Docker only
 |- .github/
 |  |- actions/                          # Reusable composite actions (canonical)
@@ -934,8 +935,7 @@ Common-PowerShell/
 |  |  |  `- lib/                              #   Helpers, one per file, dot-sourced
 |  |  |     |- Get-UnitTestFiles.ps1             #     Discovers unit test files (excludes Docker dirs)
 |  |  |     |- Invoke-UnitTestRun.ps1            #     Installs Pester, runs discovered tests
-|  |  |     |- Limit-TestLogRetention.ps1        #     Prunes old logs via Limit-RetainedItem
-|  |  |     `- Write-FailedTestRecap.ps1         #     Lists every failed test at the end of the run
+|  |  |     `- Limit-TestLogRetention.ps1        #     Prunes old logs via Limit-RetainedItem
 |  |  |- run-integration-tests/
 |  |  |- run-ssh-integration-tests/
 |  |  |- scan-integration-tests/
@@ -945,9 +945,11 @@ Common-PowerShell/
 |  |     |- Get-LatestChangelogVersion.ps1  #   The topmost released version in CHANGELOG.md
 |  |     |- Get-LintExcludePatterns.ps1     #   Paths no lint scans (the staged .powershell-common/)
 |  |     |- Get-LintFiles.ps1               #   Files to lint, by extension, exclusions applied
+|  |     |- Get-PesterFailureCount.ps1      #   How much failed in a test run: tests, setup or teardown, test files that did not load
 |  |     |- Test-LintPathExcluded.ps1       #   Whether a path falls under an exclusion
 |  |     |- Test-ModuleVersionPublished.ps1 #   Whether a module version is already on PSGallery
-|  |     `- Write-LintReport.ps1            #   Prints the verdict and each annotation with its file and line, returns the exit code
+|  |     |- Write-LintReport.ps1            #   Prints the verdict and each annotation with its file and line, returns the exit code
+|  |     `- Write-PesterFailureRecap.ps1    #   Lists each of those failures at the end of a test run
 |  `- workflows/                       # Reusable workflows (canonical)
 |     |- ci-powershell.yml                # unit + integration (Docker) jobs; integration needs unit
 |     |- tag.yml

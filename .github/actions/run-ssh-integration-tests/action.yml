@@ -16,10 +16,16 @@ runs:
 
     - name: Run SSH integration tests
       shell: pwsh
+      # ${{ github.action_path }} is substituted by the runner before PowerShell
+      # runs - it resolves to this action's directory, and the functions every
+      # test-running action shares live in lib/ beside it.
       run: |
+        . "${{ github.action_path }}/../lib/Get-PesterFailureCount.ps1"
+        . "${{ github.action_path }}/../lib/Write-PesterFailureRecap.ps1"
         $config = New-PesterConfiguration
         $config.Run.Path         = 'Tests/Integration.DockerTarget'
         $config.Output.Verbosity = 'Detailed'
         $config.Run.PassThru     = $true
         $result = Invoke-Pester -Configuration $config
-        if ($result.FailedCount -gt 0) { exit 1 }
+        Write-PesterFailureRecap -Result $result
+        if ((Get-PesterFailureCount -Result $result) -gt 0) { exit 1 }

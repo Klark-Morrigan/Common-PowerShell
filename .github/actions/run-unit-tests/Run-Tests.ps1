@@ -69,6 +69,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 . ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Find-ModuleDirectory.ps1'))
+. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Get-PesterFailureCount.ps1'))
+. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Write-PesterFailureRecap.ps1'))
 
 # ---------------------------------------------------------------------------
 # Helper functions - one per file under lib\, dot-sourced so they are available
@@ -80,7 +82,6 @@ $ErrorActionPreference = 'Stop'
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-UnitTestFiles.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Invoke-UnitTestRun.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Limit-TestLogRetention.ps1'))
-. ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Write-FailedTestRecap.ps1'))
 
 # ---------------------------------------------------------------------------
 # Main execution - skipped when dot-sourced for unit testing.
@@ -90,7 +91,7 @@ if ($MyInvocation.InvocationName -ne '.') {
 
     # Set by Invoke-UnitTestRun, possibly from inside an output redirect, which
     # is why it is a script-scoped variable and not the function's return value.
-    $script:UnitTestFailedCount = 0
+    $script:UnitTestFailureCount = 0
 
     # Resolved here, where $PSScriptRoot is the action directory, then injected
     # into the helpers (which live under lib\ and cannot derive them safely).
@@ -144,7 +145,7 @@ if ($MyInvocation.InvocationName -ne '.') {
 
         # One concise line to the console (the only output the caller sees in
         # log mode), so pass/fail is known without opening the log.
-        Write-Host "Unit tests complete - $($script:UnitTestFailedCount) failed. Log: $LogPath"
+        Write-Host "Unit tests complete - $($script:UnitTestFailureCount) failed. Log: $LogPath"
     }
     else {
         Invoke-UnitTestRun `
@@ -152,7 +153,7 @@ if ($MyInvocation.InvocationName -ne '.') {
             -SharedModuleTestPath $sharedModuleTest
     }
 
-    if ($script:UnitTestFailedCount -gt 0) {
+    if ($script:UnitTestFailureCount -gt 0) {
         exit 1
     }
     exit 0

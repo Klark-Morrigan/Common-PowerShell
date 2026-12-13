@@ -1,13 +1,14 @@
 # Runs the discovered unit tests for one repo.
 #
-#   Records the Pester failed count in $script:UnitTestFailedCount rather than
+#   Records how many things failed in $script:UnitTestFailureCount rather than
 #   returning it: in log mode the caller redirects every output stream of this
 #   function (*>) into a file, which would otherwise swallow a return value.
 #
 #   SharedModuleTestPath (the shared Module.Tests.ps1) is injected by the caller
 #   rather than derived here: this file lives under lib\, so its own
 #   $PSScriptRoot would point at the wrong directory. Depends on Find-ModuleDirectory,
-#   Get-UnitTestFiles and Write-FailedTestRecap being dot-sourced into the same scope.
+#   Get-PesterFailureCount, Get-UnitTestFiles and Write-PesterFailureRecap
+#   being dot-sourced into the same scope.
 #
 function Invoke-UnitTestRun {
     param(
@@ -68,7 +69,7 @@ function Invoke-UnitTestRun {
     }
 
     # Guard against running with no test files - Pester throws rather than
-    # returning a result object, which breaks the FailedCount check below.
+    # returning a result object, which breaks the failure count below.
     if (-not $testFiles) {
 
         Write-Host `
@@ -89,20 +90,12 @@ function Invoke-UnitTestRun {
     $config.TestResult.OutputPath = [IO.Path]::Combine($TestsRoot, 'TestResults.xml')
 
     # PassThru is required for Invoke-Pester to return a result object;
-    # without it the return value is $null and FailedCount cannot be read.
+    # without it the return value is $null and no failure can be read.
     $config.Run.PassThru = $true
 
     $result = Invoke-Pester -Configuration $config
 
-    $script:UnitTestFailedCount = $result.FailedCount
+    $script:UnitTestFailureCount = Get-PesterFailureCount -Result $result
 
-    if ($result.FailedCount -gt 0) {
-
-        Write-FailedTestRecap `
-            -FailedTests $result.Failed
-
-        Write-Host `
-            "$($result.FailedCount) test(s) failed." `
-            -ForegroundColor Red
-    }
+    Write-PesterFailureRecap -Result $result
 }
