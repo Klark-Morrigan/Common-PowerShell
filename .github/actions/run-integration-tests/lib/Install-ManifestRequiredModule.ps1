@@ -22,36 +22,48 @@ function Install-ManifestRequiredModule {
     $firstDelaySeconds = 5
 
     $isBareName = $Requirement -is [string]
+
+    # Every key is read through the indexer: a manifest leaves out the keys it does not use,
+    # and under strict mode reading an absent key as a property throws.
     $name = $isBareName `
         ? $Requirement `
-        : $Requirement.ModuleName
+        : $Requirement['ModuleName']
 
-    # Install-Module parameter names, keyed by the manifest key that carries each version.
+    $requiredVersion = $isBareName `
+        ? $null `
+        : $Requirement['RequiredVersion']
+
+    $minimumVersion = $isBareName `
+        ? $null `
+        : $Requirement['ModuleVersion']
+
+    $maximumVersion = $isBareName `
+        ? $null `
+        : $Requirement['MaximumVersion']
+
+    # The same constraints, as the Install-Module parameters that carry them.
     $versionArguments = @{}
 
-    if (-not $isBareName) {
-
-        if ($Requirement.RequiredVersion) {
-            $versionArguments.RequiredVersion = $Requirement.RequiredVersion
-        }
-        if ($Requirement.ModuleVersion) {
-            $versionArguments.MinimumVersion = $Requirement.ModuleVersion
-        }
-        if ($Requirement.MaximumVersion) {
-            $versionArguments.MaximumVersion = $Requirement.MaximumVersion
-        }
+    if ($requiredVersion) {
+        $versionArguments['RequiredVersion'] = $requiredVersion
+    }
+    if ($minimumVersion) {
+        $versionArguments['MinimumVersion'] = $minimumVersion
+    }
+    if ($maximumVersion) {
+        $versionArguments['MaximumVersion'] = $maximumVersion
     }
 
     $satisfyingCopy = Get-Module `
             -ListAvailable `
             -Name $name |
         Where-Object {
-            (-not $versionArguments.RequiredVersion `
-                    -or $_.Version -eq [version] $versionArguments.RequiredVersion) `
-                -and (-not $versionArguments.MinimumVersion `
-                    -or $_.Version -ge [version] $versionArguments.MinimumVersion) `
-                -and (-not $versionArguments.MaximumVersion `
-                    -or $_.Version -le [version] $versionArguments.MaximumVersion)
+            (-not $requiredVersion `
+                    -or $_.Version -eq [version] $requiredVersion) `
+                -and (-not $minimumVersion `
+                    -or $_.Version -ge [version] $minimumVersion) `
+                -and (-not $maximumVersion `
+                    -or $_.Version -le [version] $maximumVersion)
         } |
         Select-Object -First 1
 

@@ -38,7 +38,8 @@ Describe 'New-ContainerMounts' {
     }
 
     # Module name, then version: the folder layout PowerShell finds a module by.
-    It 'mounts Pester under the modules path, in a Pester\<version> folder' {
+    # Pester reads <word> in a test's name as a value to fill in, so the name says it in words.
+    It 'mounts Pester under the modules path, in a folder named by its version under Pester' {
 
         $Script:Mounts["$($Script:Contract.ModulesPath)/Pester/9.8.7"] |
             Should -Be 'C:\modules\Pester\9.8.7'
