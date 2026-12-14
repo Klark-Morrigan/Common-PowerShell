@@ -23,7 +23,8 @@
     Tests\Integration.DockerTarget\ must be a direct descendant.
 
 .EXAMPLE
-    .\Run-SshIntegrationTests.ps1 -TestsRoot C:\a_Code\Infrastructure-Secrets
+    .\Run-SshIntegrationTests.ps1 `
+        -TestsRoot C:\a_Code\Infrastructure-Secrets
 #>
 
 param(

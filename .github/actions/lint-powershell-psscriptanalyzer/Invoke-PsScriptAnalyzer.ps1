@@ -44,7 +44,8 @@
     the single source of truth for the rule set and severity bar.
 
 .EXAMPLE
-    .\Invoke-PsScriptAnalyzer.ps1 -SourceRoot C:\a_Code\Common-PowerShell
+    .\Invoke-PsScriptAnalyzer.ps1 `
+        -SourceRoot C:\a_Code\Common-PowerShell
 
 .NOTES
     The executable body is guarded by an InvocationName check so the file

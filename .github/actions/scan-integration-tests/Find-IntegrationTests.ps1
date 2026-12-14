@@ -28,7 +28,9 @@
       ModuleDir     [string]   - name of the detected module directory, or ''.
 
 .EXAMPLE
-    .\Find-IntegrationTests.ps1 -TestDir 'Tests/Integration.DockerHost' -CheckModuleDir
+    .\Find-IntegrationTests.ps1 `
+        -TestDir 'Tests/Integration.DockerHost' `
+        -CheckModuleDir
 #>
 
 param(

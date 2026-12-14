@@ -39,7 +39,8 @@
     Defaults to the current location so the script can be run interactively.
 
 .EXAMPLE
-    .\Test-NoBareReturnEmptyArray.ps1 -SourceRoot C:\a_Code\Infrastructure-Vm-Provisioner
+    .\Test-NoBareReturnEmptyArray.ps1 `
+        -SourceRoot C:\a_Code\Infrastructure-Vm-Provisioner
 
 .NOTES
     The executable body is guarded by an InvocationName check so the
