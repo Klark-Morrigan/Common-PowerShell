@@ -43,7 +43,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$Script:ImageName = 'infra-ssh-test-image'
+. ([IO.Path]::Combine($PSScriptRoot, 'Get-SshTestImageName.ps1'))
 
 # This script lives in scripts\, one level under the repo root.
 #
@@ -59,6 +59,17 @@ $Script:DockerfileDir = [IO.Path]::Combine(
     '.github',
     'actions',
     'build-ssh-test-image')
+
+if (-not (Test-Path -LiteralPath $Script:DockerfileDir)) {
+
+    throw (
+        "Common-Automation's build-ssh-test-image action not found at $Script:DockerfileDir. " +
+        'Expected Common-Automation to be checked out as a sibling of this repo.')
+}
+
+# The name CI builds the image under, and the tests start containers from.
+$Script:ImageName = Get-SshTestImageName `
+    -ActionFile ([IO.Path]::Combine($Script:DockerfileDir, 'action.yml'))
 
 # The runner CI uses, so a local run reports and fails as a CI run does.
 $Script:SshTestRunner = [IO.Path]::Combine(
@@ -88,20 +99,13 @@ $existingImage = docker images -q $Script:ImageName 2>&1
 if ($existingImage) {
 
     Write-Host `
-        'SSH test image already present - skipping build.' `
+        "SSH test image $Script:ImageName already present - skipping build." `
         -ForegroundColor Cyan
 }
 else {
 
-    if (-not (Test-Path $Script:DockerfileDir)) {
-
-        throw (
-            "Common-Automation Dockerfile not found at $Script:DockerfileDir. " +
-            'Expected Common-Automation to be checked out as a sibling of this repo.')
-    }
-
     Write-Host `
-        'Building SSH test image...' `
+        "Building SSH test image $Script:ImageName ..." `
         -ForegroundColor Cyan
 
     docker build -t $Script:ImageName $Script:DockerfileDir

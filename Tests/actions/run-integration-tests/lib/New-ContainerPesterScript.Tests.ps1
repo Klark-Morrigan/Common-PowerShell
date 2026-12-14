@@ -80,7 +80,7 @@ Describe 'New-ContainerPesterScript' {
         It 'loads the shared functions from the lib mount before the run' {
 
             $loadLine =
-                "Get-ChildItem -LiteralPath '$($Script:Contract.ActionsLibPath)/pester' -Filter '*.ps1'"
+                ". '$($Script:Contract.ActionsLibPath)/Import-PesterRunnerFunctions.ps1'"
 
             $Script:ContainerScript.
                 IndexOf($loadLine) |
@@ -166,7 +166,7 @@ Describe 'New-ContainerPesterScript' {
         It 'sets MODULE_TESTS_ROOT before the run' {
 
             $containerScript = New-ContainerPesterScript `
-                -TestPath '/shared/Module.Tests.ps1' `
+                -TestPath '/shared/ModuleExports.Tests.ps1' `
                 -ModuleTestsRoot '/repo/Common.PowerShell'
 
             $moduleRootIndex = $containerScript.

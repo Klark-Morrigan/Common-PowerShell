@@ -5,7 +5,7 @@
 #
 #   TestPath and ModuleTestsRoot are container paths.
 #
-#   ModuleTestsRoot, when given, tells the shared Module.Tests.ps1 where the module is.
+#   ModuleTestsRoot, when given, tells the shared ModuleExports.Tests.ps1 where the module is.
 #
 #   HostRepoRoot is where the host keeps the repo.
 #
@@ -43,8 +43,7 @@ function New-ContainerPesterScript {
         : ''
 
     $modulesPath = & $quoteLiteral $contract.ModulesPath
-    $annotationFormatter = & $quoteLiteral "$($contract.ActionsLibPath)/Format-GitHubErrorAnnotation.ps1"
-    $pesterLibPath = & $quoteLiteral "$($contract.ActionsLibPath)/pester"
+    $pesterRunnerLoader = & $quoteLiteral "$($contract.ActionsLibPath)/Import-PesterRunnerFunctions.ps1"
     $testPath = & $quoteLiteral $TestPath
     $containerRepoRoot = & $quoteLiteral $contract.RepoPath
     $hostRepoRoot = & $quoteLiteral $HostRepoRoot
@@ -56,19 +55,30 @@ function New-ContainerPesterScript {
     #
     return @"
 `$ErrorActionPreference = 'Stop'
+
 try {
-    `$env:PSModulePath = $modulesPath + [IO.Path]::PathSeparator + `$env:PSModulePath
-    . $annotationFormatter
-    foreach (`$pesterFunctionFile in Get-ChildItem -LiteralPath $pesterLibPath -Filter '*.ps1') {
-        . `$pesterFunctionFile.FullName
-    }
+    `$env:PSModulePath = $modulesPath ``
+        + [IO.Path]::PathSeparator ``
+        + `$env:PSModulePath
+
+    . $pesterRunnerLoader
 $moduleTestsRootLine
-    `$failureCount = Invoke-PesterRun -Path $testPath -RunRoot $containerRepoRoot -ReportRoot $hostRepoRoot
+
+    `$failureCount = Invoke-PesterRun ``
+        -Path $testPath ``
+        -RunRoot $containerRepoRoot ``
+        -ReportRoot $hostRepoRoot
 }
 catch {
-    Write-Host ('The test run could not finish: ' + `$_.Exception.Message) -ForegroundColor Red
+    Write-Host (
+        'The test run could not finish: ' + `$_.Exception.Message) ``
+        -ForegroundColor Red
+
     exit $($contract.CouldNotRunExitCode)
 }
-if (`$failureCount -gt 0) { exit $($contract.TestsFailedExitCode) }
+
+if (`$failureCount -gt 0) {
+    exit $($contract.TestsFailedExitCode)
+}
 "@
 }

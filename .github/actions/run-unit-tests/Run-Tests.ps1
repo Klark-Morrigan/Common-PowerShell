@@ -19,7 +19,7 @@
 
     A repo with no tests passes.
 
-    Also injects the shared Module.Tests.ps1 from this action directory,
+    Also injects the shared ModuleRegistration.Tests.ps1 from this action directory,
     which verifies that every Public\*.ps1 file is registered in the module manifest and psm1.
 
     Requires the repo to follow the convention:
@@ -73,7 +73,9 @@
 #>
 
 param(
-    [string] $TestsRoot = $PSScriptRoot,
+    # Mandatory: without a repo to test, a run would find nothing and pass.
+    [Parameter(Mandatory)]
+    [string] $TestsRoot,
 
     [string] $LogPath,
 
@@ -85,113 +87,88 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# ---------------------------------------------------------------------------
 # Functions every action shares, one per file under ..\lib\.
-#
-# Those under ..\lib\pester\ are how every test runner runs Pester;
-# the loop loads the whole folder,
-# so a function added there needs no line here.
-# ---------------------------------------------------------------------------
-
 $sharedLibDir = [IO.Path]::Combine($PSScriptRoot, '..', 'lib')
 
 . ([IO.Path]::Combine($sharedLibDir, 'Find-ModuleDirectory.ps1'))
-. ([IO.Path]::Combine($sharedLibDir, 'Format-GitHubErrorAnnotation.ps1'))
+. ([IO.Path]::Combine($sharedLibDir, 'Import-PesterRunnerFunctions.ps1'))
 
-$pesterFunctionFiles = Get-ChildItem `
-    -LiteralPath ([IO.Path]::Combine($sharedLibDir, 'pester')) `
-    -Filter '*.ps1'
-
-foreach ($pesterFunctionFile in $pesterFunctionFiles) {
-    . $pesterFunctionFile.FullName
-}
-
-# ---------------------------------------------------------------------------
 # This action's own functions, one per file under lib\.
 #
 # They take sibling-file paths as parameters rather than deriving them from $PSScriptRoot,
 # which inside a function dot-sourced from lib\ would resolve to lib\.
-# ---------------------------------------------------------------------------
-
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-UnitTestFiles.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Invoke-UnitTestRun.ps1'))
 . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Limit-TestLogRetention.ps1'))
 
-# ---------------------------------------------------------------------------
-# Main execution - skipped when dot-sourced.
-# ---------------------------------------------------------------------------
+# Resolved here, where $PSScriptRoot is the action directory,
+# then injected into the helpers (which live under lib\ and cannot derive them safely).
+$sharedModuleTest = [IO.Path]::Combine($PSScriptRoot, 'ModuleRegistration.Tests.ps1')
 
-if ($MyInvocation.InvocationName -ne '.') {
+# run-unit-tests -> actions -> .github -> <repo root> -> module Public dir.
+$retainedItemHelper = [IO.Path]::Combine(
+    $PSScriptRoot,
+    '..',
+    '..',
+    '..',
+    'Common.PowerShell',
+    'Public',
+    'Limit-RetainedItem.ps1')
 
-    # Resolved here, where $PSScriptRoot is the action directory,
-    # then injected into the helpers (which live under lib\ and cannot derive them safely).
-    $sharedModuleTest = [IO.Path]::Combine($PSScriptRoot, 'Module.Tests.ps1')
+if ($LogPath) {
 
-    # run-unit-tests -> actions -> .github -> <repo root> -> module Public dir.
-    $retainedItemHelper = [IO.Path]::Combine(
-        $PSScriptRoot,
-        '..',
-        '..',
-        '..',
-        'Common.PowerShell',
-        'Public',
-        'Limit-RetainedItem.ps1')
+    # Self-logging mode.
+    #
+    # Redirect every stream of the run into $LogPath here, inside the script,
+    # so the CALLER's command stays a single bare `& '...Run-Tests.ps1' -TestsRoot ... -LogPath ...`
+    # with no redirection operator.
+    #
+    # That bare shape is the only one a command-permission resolver
+    # can safely auto-allow, so repeated runs stop prompting.
+    #
+    # The captured log is read back afterwards (e.g. by read-log-tail).
+    #
+    $logDirectory = Split-Path -Parent $LogPath
+    if ($logDirectory `
+            -and -not (Test-Path -LiteralPath $logDirectory)) {
 
-    if ($LogPath) {
-
-        # Self-logging mode.
-        #
-        # Redirect every stream of the run into $LogPath here, inside the script,
-        # so the CALLER's command stays a single bare `& '...Run-Tests.ps1' -TestsRoot ... -LogPath ...`
-        # with no redirection operator.
-        #
-        # That bare shape is the only one a command-permission resolver
-        # can safely auto-allow, so repeated runs stop prompting.
-        #
-        # The captured log is read back afterwards (e.g. by read-log-tail).
-        #
-        $logDirectory = Split-Path -Parent $LogPath
-        if ($logDirectory `
-                -and -not (Test-Path -LiteralPath $logDirectory)) {
-
-            New-Item `
-                -ItemType Directory `
-                -Path $logDirectory `
-                -Force |
-                Out-Null
-        }
-
-        # The assignment takes the count off the output
-        # before the redirect can send it to the file with everything else.
-        #
-        # It is script-scoped so that it outlives the block the redirect needs.
-        #
-        & {
-
-            $script:FailureCount = Invoke-UnitTestRun `
-                -TestsRoot $TestsRoot `
-                -SharedModuleTestPath $sharedModuleTest
-        } *> $LogPath
-
-        Limit-TestLogRetention `
-            -LogDirectory $logDirectory `
-            -Filter $LogRetentionFilter `
-            -MaxItems $LogRetention `
-            -RetainedItemHelperPath $retainedItemHelper
-
-        # One concise line to the console (the only output the caller sees in log mode),
-        # so pass/fail is known without opening the log.
-        Write-Host "Unit tests complete - $script:FailureCount failed. Log: $LogPath"
+        New-Item `
+            -ItemType Directory `
+            -Path $logDirectory `
+            -Force |
+            Out-Null
     }
-    else {
+
+    # The assignment takes the count off the output
+    # before the redirect can send it to the file with everything else.
+    #
+    # It is script-scoped so that it outlives the block the redirect needs.
+    #
+    & {
 
         $script:FailureCount = Invoke-UnitTestRun `
             -TestsRoot $TestsRoot `
             -SharedModuleTestPath $sharedModuleTest
-    }
+    } *> $LogPath
 
-    if ($script:FailureCount -gt 0) {
-        exit 1
-    }
-    exit 0
+    Limit-TestLogRetention `
+        -LogDirectory $logDirectory `
+        -Filter $LogRetentionFilter `
+        -MaxItems $LogRetention `
+        -RetainedItemHelperPath $retainedItemHelper
+
+    # One concise line to the console (the only output the caller sees in log mode),
+    # so pass/fail is known without opening the log.
+    Write-Host "Unit tests complete - $script:FailureCount failed. Log: $LogPath"
 }
+else {
+
+    $script:FailureCount = Invoke-UnitTestRun `
+        -TestsRoot $TestsRoot `
+        -SharedModuleTestPath $sharedModuleTest
+}
+
+if ($script:FailureCount -gt 0) {
+    exit 1
+}
+exit 0

@@ -97,7 +97,7 @@ Describe 'Invoke-ContainerTestRun' {
         It 'passes it on to the script' {
 
             Invoke-ContainerTestRun `
-                -TestPath '/shared/Module.Tests.ps1' `
+                -TestPath '/shared/ModuleExports.Tests.ps1' `
                 -DockerImage 'example/powershell:1.2' `
                 -Mounts @{ '/repo' = 'C:\repo' } `
                 -ModuleTestsRoot '/repo/My.Module'
@@ -108,6 +108,24 @@ Describe 'Invoke-ContainerTestRun' {
                 -ParameterFilter {
                     $ModuleTestsRoot -eq '/repo/My.Module'
                 }
+        }
+    }
+
+    # Without the repo's mount, the script could not tell where the host keeps the repo,
+    # and every failure would be reported at a path that exists only in the container.
+    Context 'the mounts leave out the repo' {
+
+        It 'throws before starting a container' {
+
+            { Invoke-ContainerTestRun `
+                -TestPath '/repo/Tests/Integration.DockerHost/Foo.Tests.ps1' `
+                -DockerImage 'example/powershell:1.2' `
+                -Mounts @{ '/actions-lib' = 'C:\lib' } } |
+                Should -Throw '*/repo*'
+
+            Should -Invoke docker `
+                -Times 0 `
+                -Exactly
         }
     }
 

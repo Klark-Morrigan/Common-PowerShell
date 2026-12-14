@@ -225,4 +225,59 @@ Describe 'Get-UnitTestFiles' {
             $Script:Result | Should -HaveCount 0
         }
     }
+
+    Context 'tests directory does not exist' {
+
+        It 'returns an empty result' {
+
+            @(Get-UnitTestFiles `
+                -TestsDir "$TestDrive\no-such-folder") |
+                Should -HaveCount 0
+        }
+    }
+
+    # A Linux runner names files with forward slashes.
+    #
+    # The real file system here names them with backslashes, so the listing is mocked.
+    #
+    Context 'paths use forward slashes, as on a Linux runner' {
+
+        BeforeAll {
+
+            Mock Get-ChildItem {
+
+                [PSCustomObject] @{
+                    FullName = '/repo/Tests/Unit.Tests.ps1' }
+
+                [PSCustomObject] @{
+                    FullName = '/repo/Tests/Integration.DockerHost/Host.Tests.ps1' }
+
+                [PSCustomObject] @{
+                    FullName = '/repo/Tests/Integration.DockerTarget/Sub/Target.Tests.ps1' }
+            }
+
+            $Script:Result = @(Get-UnitTestFiles -TestsDir '/repo/Tests')
+        }
+
+        It 'still excludes both Docker folders' {
+
+            $Script:Result.
+                FullName |
+                Should -Be @('/repo/Tests/Unit.Tests.ps1')
+        }
+    }
+
+    Context 'a folder only starts with a Docker folder''s name' {
+
+        It 'keeps its files: only the Docker folders themselves are excluded' {
+
+            Mock Get-ChildItem { [PSCustomObject] @{
+                FullName = '/repo/Tests/Integration.DockerHostHelpers/Helper.Tests.ps1' } }
+
+            @(Get-UnitTestFiles `
+                    -TestsDir '/repo/Tests').
+                FullName |
+                Should -Be @('/repo/Tests/Integration.DockerHostHelpers/Helper.Tests.ps1')
+        }
+    }
 }

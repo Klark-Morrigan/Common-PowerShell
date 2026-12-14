@@ -47,52 +47,53 @@ function Get-PesterFailures {
     $lineBreakPattern = '\r?\n'
 
     # A test and a block are named by their Describe path and start where their script block does.
-    $pathNamedFailures = @(
+    $newPathNamedFailure = {
+        param(
+            [string] $Kind,
+            [object] $Source
+        )
+
+        $scriptBlock = $Source.ScriptBlock
+
+        [PSCustomObject] @{
+
+            Kind = $Kind
+            Name = $Source.ExpandedPath
+            ErrorRecord = $Source.ErrorRecord
+
+            StartFile = $scriptBlock `
+                ? $scriptBlock.File `
+                : ''
+
+            StartLine = $scriptBlock `
+                ? $scriptBlock.StartPosition.StartLine `
+                : $noLine
+        }
+    }
+
+    $unplacedFailures = @(
 
         foreach ($test in $Result.Failed) {
-
-            [PSCustomObject] @{
-                Kind = $testKind;
-                Source = $test }
+            & $newPathNamedFailure $testKind $test
         }
 
         foreach ($block in $Result.FailedBlocks) {
-
-            [PSCustomObject] @{
-                Kind = $blockKind;
-                Source = $block }
-        }
-    )
-
-    $unplacedFailures = @(
-        foreach ($failure in $pathNamedFailures) {
-
-            $scriptBlock = $failure.Source.ScriptBlock
-
-            [PSCustomObject] @{
-                Kind = $failure.Kind
-                Name = $failure.Source.ExpandedPath
-                NameIsPath = $false
-                ErrorRecord = $failure.Source.ErrorRecord
-
-                StartFile = $scriptBlock `
-                    ? $scriptBlock.File `
-                    : ''
-
-                StartLine = $scriptBlock `
-                    ? $scriptBlock.StartPosition.StartLine : `
-                    $noLine
-            }
+            & $newPathNamedFailure $blockKind $block
         }
 
         foreach ($container in $Result.FailedContainers) {
 
             # A test file has no script block:
-            # its path is both its name and its place.
+            # its path is both its name and its place, so its name is a path the reader opens too.
             [PSCustomObject] @{
+
                 Kind = $containerKind
-                Name = "$($container.Item)"
-                NameIsPath = $true
+
+                Name = ConvertTo-ReportPath `
+                    -Path "$($container.Item)" `
+                    -RunRoot $RunRoot `
+                    -ReportRoot $ReportRoot
+
                 ErrorRecord = $container.ErrorRecord
                 StartFile = "$($container.Item)"
                 StartLine = $noLine
@@ -107,23 +108,17 @@ function Get-PesterFailures {
             -FallbackFile $failure.StartFile `
             -FallbackLine $failure.StartLine
 
-        # Converted here, once, so the recap and the annotations name the same path.
-        $reportFile = ConvertTo-ReportPath `
-            -Path $location.File `
-            -RunRoot $RunRoot `
-            -ReportRoot $ReportRoot
-
-        $reportName = $failure.NameIsPath `
-            ? (ConvertTo-ReportPath `
-                -Path $failure.Name `
-                -RunRoot $RunRoot `
-                -ReportRoot $ReportRoot) `
-            : $failure.Name
-
         [PSCustomObject] @{
+
             Kind = $failure.Kind
-            Name = $reportName
-            File = $reportFile
+            Name = $failure.Name
+
+            # Converted here, once, so the recap and the annotations name the same path.
+            File = ConvertTo-ReportPath `
+                -Path $location.File `
+                -RunRoot $RunRoot `
+                -ReportRoot $ReportRoot
+
             Line = $location.Line
             Messages = @(
                 foreach ($errorRecord in $failure.ErrorRecord) {

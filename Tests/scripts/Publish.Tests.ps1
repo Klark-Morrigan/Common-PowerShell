@@ -8,6 +8,9 @@ Describe 'Publish-RepoModule' {
 
     BeforeEach {
 
+        # No test reads the progress line; printed, it reads like a real publish in the suite's output.
+        Mock Write-Host {}
+
         Mock Find-ModuleDirectory { [PSCustomObject] @{
             Name = 'MyModule'
             FullName = 'C:\repo\MyModule' } }

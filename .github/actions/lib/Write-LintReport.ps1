@@ -12,7 +12,8 @@
 # GitHub's log view keeps only an annotation's message,
 # so without it the job log says what is wrong and not where.
 #
-# Depends on Format-GitHubErrorAnnotation being dot-sourced into the same scope.
+# Depends on Format-GitHubErrorAnnotation and Write-AnnotationLimitNotice
+# being dot-sourced into the same scope.
 #
 function Write-LintReport {
 
@@ -49,6 +50,8 @@ function Write-LintReport {
 
         Write-Host "  $($hit.Path):$($hit.LineNumber)"
     }
+
+    Write-AnnotationLimitNotice -AnnotationCount $Hits.Count
 
     Write-Host "Lint FAILED: $($Hits.Count) $FindingLabel found."
     return 1

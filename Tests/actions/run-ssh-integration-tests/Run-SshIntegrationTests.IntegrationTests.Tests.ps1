@@ -21,11 +21,21 @@ BeforeAll {
         'no-tests-folder' = $null
     }
 
+    # Unset, so a run of this suite on a GitHub runner sees the same output as anywhere else.
     $Script:Runs = Invoke-TestRunnerOverRepos `
         -RunnerPath $runnerPath `
         -Repos $repos `
         -TestsSubfolder 'Tests\Integration.DockerTarget' `
-        -WorkRoot $TestDrive
+        -WorkRoot $TestDrive `
+        -Environment @{ GITHUB_ACTIONS = $null }
+
+    $Script:WithoutTestsRoot = & pwsh `
+        -NoProfile `
+        -NonInteractive `
+        -File $runnerPath *>&1 |
+        Out-String
+
+    $Script:WithoutTestsRootExitCode = $LASTEXITCODE
 }
 
 Describe 'Run-SshIntegrationTests.IntegrationTests' {
@@ -88,6 +98,22 @@ Describe 'Run-SshIntegrationTests.IntegrationTests' {
             $Script:Runs['no-tests-folder'].
                 Output |
                 Should -Match 'nothing to run'
+        }
+    }
+
+    # Without a repo to test, a run that went ahead would find nothing and pass.
+    Context 'no repo root is given' {
+
+        It 'fails' {
+
+            $Script:WithoutTestsRootExitCode |
+                Should -Not -Be 0
+        }
+
+        It 'names the missing parameter' {
+
+            $Script:WithoutTestsRoot |
+                Should -Match 'TestsRoot'
         }
     }
 }

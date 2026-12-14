@@ -64,7 +64,10 @@
 
     Hyper-V VM helpers (SSH execution, host file server) were moved to the
     Infrastructure.HyperV module to keep this module focused on genuinely
-    generic utilities. GitHub API helpers live in Infrastructure.GitHub.
+    generic utilities.
+
+    GitHub API helpers live in Infrastructure.GitHub.
+
     WSL helpers (Assert-Wsl2Ready, Assert-WslHasBash, Invoke-WslShell)
     moved to Infrastructure.Wsl in 7.0.0; consumers using WSL must now
     Install/Import that module separately.
@@ -76,13 +79,17 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Module-internal helpers (not exported). Loaded first so functions
-# dot-sourced from Public\ can rely on them at parse / call time.
+# Module-internal helpers (not exported).
+#
+# Loaded first so functions dot-sourced from Public\ can rely on them at parse / call time.
+#
 . "$PSScriptRoot\Private\Retry\Assert-RetryStrategyShape.ps1"
 
 # Timing-tree internals - the single node-mint / accumulate / skeleton-walk
-# implementations shared by the Public\Timing\ verbs. Loaded before them so
-# the verbs resolve these at call time.
+# implementations shared by the Public\Timing\ verbs.
+#
+# Loaded before them so the verbs resolve these at call time.
+#
 . "$PSScriptRoot\Private\Timing\Add-TimingSpanNodeElapsed.ps1"
 . "$PSScriptRoot\Private\Timing\Add-TimingSpanSkeletonBranch.ps1"
 . "$PSScriptRoot\Private\Timing\ConvertFrom-TimingSpanImportNode.ps1"
@@ -99,11 +106,14 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Public\Limit-RetainedItem.ps1"
 
 # Retry primitives - grouped because they form a self-contained family
-# (loop + predicate strategies + backoff strategies). Subdivided by
-# strategy category: TransientErrorStrategies\ for ShouldRetry classifiers
-# and BackoffStrategies\ for GetDelay providers. Strategy factories are
-# dot-sourced before the loop helpers so the loop's relocated classifier
+# (loop + predicate strategies + backoff strategies).
+#
+# Subdivided by strategy category: TransientErrorStrategies\ for ShouldRetry classifiers
+# and BackoffStrategies\ for GetDelay providers.
+#
+# Strategy factories are dot-sourced before the loop helpers so the loop's relocated classifier
 # helper resolves at module-load time.
+#
 . "$PSScriptRoot\Public\Retry\TransientErrorStrategies\New-FileLockRetryStrategy.ps1"
 . "$PSScriptRoot\Public\Retry\TransientErrorStrategies\New-TransientPowerShellModuleInstallRetryStrategy.ps1"
 . "$PSScriptRoot\Public\Retry\TransientErrorStrategies\New-TransientNetworkRetryStrategy.ps1"
@@ -116,10 +126,12 @@ $ErrorActionPreference = 'Stop'
 
 # Timing tree - the N-level span framework (nested model + accumulation +
 # cross-process JSON export/import + the depth-indented console renderer).
+#
 # The 2-level compat verbs (Add-SubStepDuration, Initialize-PhaseTimings,
 # Invoke-WithPhaseTimer, Invoke-WithSubStepTimer, Write-PhaseTimingReport)
 # are thin shims over this core, sharing one module-scoped default context;
 # they preserve the pre-generalisation surface for existing call sites.
+#
 . "$PSScriptRoot\Public\Timing\Add-SubStepDuration.ps1"
 . "$PSScriptRoot\Public\Timing\Add-TimingSpanDuration.ps1"
 . "$PSScriptRoot\Public\Timing\Export-PhaseTimingTree.ps1"
@@ -136,11 +148,17 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Public\Timing\Write-TimingSpanReport.ps1"
 
 # Export-ModuleMember controls what is actually callable after Import-Module.
+#
 # It takes precedence over FunctionsToExport in the psd1 at runtime, so both
-# must be kept in sync. FunctionsToExport serves a separate purpose: it is
+# must be kept in sync.
+#
+# FunctionsToExport serves a separate purpose: it is
 # read by Get-Module -ListAvailable, Find-Module, and PSGallery for fast
-# discovery without loading the module. The shared Module.Tests.ps1 in the
+# discovery without loading the module.
+#
+# The shared ModuleRegistration.Tests.ps1 in the
 # run-unit-tests action enforces that every Public\*.ps1 file appears in both.
+#
 Export-ModuleMember -Function `
     Assert-RequiredProperties, `
     ConvertTo-Array, `

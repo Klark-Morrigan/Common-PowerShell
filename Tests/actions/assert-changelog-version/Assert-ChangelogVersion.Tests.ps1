@@ -5,6 +5,11 @@ BeforeAll {
 
 Describe 'Assert-ChangelogVersion' {
 
+    # No test reads the progress lines; printed, they read like a real run in the suite's output.
+    BeforeEach {
+        Mock Write-Host {}
+    }
+
     Context 'when the manifest and changelog versions match' {
 
         BeforeEach {

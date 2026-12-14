@@ -10,7 +10,7 @@
     Each *.Tests.ps1 file found under <TestsRoot>\Tests\Integration.DockerHost\ is run in its own container,
     so integration tests never affect the host environment, or each other.
 
-    Also injects the shared Module.Tests.ps1 from this action directory,
+    Also injects the shared ModuleExports.Tests.ps1 from this action directory,
     which verifies that every FunctionsToExport entry is callable after Import-Module.
 
     Uses the same module-directory convention as the unit test runner:
@@ -75,7 +75,10 @@
 #>
 
 param(
-    [string] $TestsRoot = $PSScriptRoot,
+    # Mandatory: without a repo to test, a run would find nothing and pass.
+    [Parameter(Mandatory)]
+    [string] $TestsRoot,
+
     [string] $DockerImage = 'mcr.microsoft.com/powershell:latest',
     [string] $TestFilePaths = '',
     [string] $ModuleDirName = ''
@@ -84,26 +87,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# ---------------------------------------------------------------------------
 # Functions every action shares, one per file under ..\lib\.
-#
-# Those under ..\lib\pester\ are how every test runner runs Pester;
-# the loop loads the whole folder,
-# so a function added there needs no line here.
-# ---------------------------------------------------------------------------
-
 $sharedLibDir = [IO.Path]::Combine($PSScriptRoot, '..', 'lib')
 
 . ([IO.Path]::Combine($sharedLibDir, 'Find-ModuleDirectory.ps1'))
-. ([IO.Path]::Combine($sharedLibDir, 'Format-GitHubErrorAnnotation.ps1'))
-
-$pesterFunctionFiles = Get-ChildItem `
-    -LiteralPath ([IO.Path]::Combine($sharedLibDir, 'pester')) `
-    -Filter '*.ps1'
-
-foreach ($pesterFunctionFile in $pesterFunctionFiles) {
-    . $pesterFunctionFile.FullName
-}
+. ([IO.Path]::Combine($sharedLibDir, 'Import-PesterRunnerFunctions.ps1'))
 
 # ---------------------------------------------------------------------------
 # This action's own functions, one per file under lib\.
@@ -151,20 +139,7 @@ $moduleDir = $ModuleDirName `
     ? [System.IO.DirectoryInfo][IO.Path]::Combine($TestsRoot, $ModuleDirName) `
     : (Find-ModuleDirectory -RootPath $TestsRoot)
 
-$sharedTestFileName = 'Module.Tests.ps1'
-
-$hasSharedTest = $moduleDir `
-    -and (Test-Path ([IO.Path]::Combine($PSScriptRoot, $sharedTestFileName)))
-
-if (-not $testFiles `
-        -and -not $hasSharedTest) {
-
-    Write-Host `
-        "No integration test files found under $integrationDir." `
-        -ForegroundColor Yellow
-
-    exit 0
-}
+$sharedTestFileName = 'ModuleExports.Tests.ps1'
 
 if (-not $moduleDir) {
 
@@ -173,59 +148,43 @@ if (-not $moduleDir) {
         -ForegroundColor DarkGray
 }
 
-# ---------------------------------------------------------------------------
-# List the runs: one per test file, then the shared module exports test.
-#
-#   A run is named by its path under the repo,
-#   which no two test files share.
-# ---------------------------------------------------------------------------
-
-$contract = Get-ContainerRunContract
-
 # Resolved to an absolute path so the Docker volume mount is unambiguous.
 $resolvedRoot = (Resolve-Path $TestsRoot).Path
 
-$runs = @(
-    foreach ($file in $testFiles) {
+$runs = Get-ContainerTestRuns `
+    -TestFiles $testFiles `
+    -ResolvedRoot $resolvedRoot `
+    -SharedTestFileName $sharedTestFileName `
+    -ModuleDirName ($moduleDir ? $moduleDir.Name : '')
 
-        $containerPath = Get-ContainerRelativePath `
-            -ResolvedRoot $resolvedRoot `
-            -File $file
+if ($runs.Count -eq 0) {
 
-        [PSCustomObject] @{
-            Name = $containerPath.Substring($contract.RepoPath.Length + 1)
-            TestPath = $containerPath
-            ModuleTestsRoot = ''
-        }
-    }
+    Write-Host `
+        "No integration test files found under $integrationDir." `
+        -ForegroundColor Yellow
 
-    if ($hasSharedTest) {
-
-        [PSCustomObject] @{
-            Name = "$sharedTestFileName (shared)"
-            TestPath = "$($contract.SharedTestsPath)/$sharedTestFileName"
-            ModuleTestsRoot = "$($contract.RepoPath)/$($moduleDir.Name)"
-        }
-    }
-)
+    exit 0
+}
 
 # ---------------------------------------------------------------------------
 # Mount what every container reads.
 #
-#   Pester is installed once, here on the host,
-#   and mounted where the container looks for modules first,
-#   so no container downloads it.
+#   Pester is installed once, here on the host, and mounted into every container.
 # ---------------------------------------------------------------------------
 
 $pester = Install-RequiredPester
 
-# Container path to the host path mounted there.
-$mounts = [ordered]@{
-    $contract.RepoPath = $resolvedRoot
-    $contract.SharedTestsPath = (Resolve-Path $PSScriptRoot).Path
-    $contract.ActionsLibPath = (Resolve-Path $sharedLibDir).Path
-    "$($contract.ModulesPath)/Pester/$($pester.Version)" = $pester.ModuleBase
-}
+$mounts = New-ContainerMounts `
+    -RepoRoot $resolvedRoot `
+    -SharedTestsDir (Resolve-Path $PSScriptRoot).Path `
+    -ActionsLibDir (Resolve-Path $sharedLibDir).Path `
+    -Pester $pester
+
+# What every container shares, first: the place to look when a file could not run.
+Write-Host (
+    "Running $($runs.Count) test file(s) in $DockerImage, " +
+        "with Pester $($pester.Version) from $($pester.ModuleBase).") `
+    -ForegroundColor Cyan
 
 # ---------------------------------------------------------------------------
 # Run each test file in a container of its own, then close on the summary.

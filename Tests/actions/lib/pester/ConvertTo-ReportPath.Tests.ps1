@@ -46,6 +46,18 @@ Describe 'ConvertTo-ReportPath' {
         }
     }
 
+    Context 'the run saw the repo on Windows, and the reader is on Linux' {
+
+        It 'puts the path under the reader''s root, with the reader''s separators' {
+
+            ConvertTo-ReportPath `
+                -Path 'C:\work\Repo\Tests\Suite.Tests.ps1' `
+                -RunRoot 'C:\work\Repo' `
+                -ReportRoot '/home/runner/work/Repo/Repo' |
+                Should -Be '/home/runner/work/Repo/Repo/Tests/Suite.Tests.ps1'
+        }
+    }
+
     Context 'a root is given with a trailing separator' {
 
         It 'adds no second separator' {
@@ -63,10 +75,10 @@ Describe 'ConvertTo-ReportPath' {
         It 'returns a path under another mount unchanged' {
 
             ConvertTo-ReportPath `
-                -Path '/shared/Module.Tests.ps1' `
+                -Path '/shared/ModuleExports.Tests.ps1' `
                 -RunRoot '/repo' `
                 -ReportRoot '/work/Repo' |
-                Should -Be '/shared/Module.Tests.ps1'
+                Should -Be '/shared/ModuleExports.Tests.ps1'
         }
 
         It 'returns a path that only starts with the same letters unchanged' {

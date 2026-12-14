@@ -1,6 +1,7 @@
 BeforeAll {
 
     . "$PSScriptRoot\..\..\..\..\.github\actions\lib\Format-GitHubErrorAnnotation.ps1"
+    . "$PSScriptRoot\..\..\..\..\.github\actions\lib\Write-AnnotationLimitNotice.ps1"
 
     $pesterLib = "$PSScriptRoot\..\..\..\..\.github\actions\lib\pester"
     . "$pesterLib\ConvertTo-ReportPath.ps1"
@@ -33,11 +34,10 @@ Describe 'Invoke-PesterRun' {
         $Script:RunResult = [PSCustomObject] @{ TotalCount = 5 }
         $Script:Calls = [System.Collections.Generic.List[string]]::new()
 
-        Mock Get-RequiredPesterVersion {
-            [version] '9.8.7' }
-
         Mock Install-RequiredPester {
-            $Script:Calls.Add('install') }
+            $Script:Calls.Add('install')
+            [PSCustomObject] @{ Path = 'D:\modules\Pester\9.8.7\Pester.psd1' }
+        }
 
         Mock Import-Module {
             $Script:Calls.Add('import') }
@@ -70,7 +70,8 @@ Describe 'Invoke-PesterRun' {
 
     Context 'loading Pester' {
 
-        It 'installs the required version, then loads exactly that one, before the run' {
+        # By its path, so no other installed copy can be the one that loads.
+        It 'installs the required version, then loads the very copy it installed, before the run' {
 
             Invoke-PesterRun -Path 'D:\repo\Tests'
 
@@ -83,8 +84,7 @@ Describe 'Invoke-PesterRun' {
                 -Times 1 `
                 -Exactly `
                 -ParameterFilter {
-                    $Name -eq 'Pester' `
-                        -and $RequiredVersion -eq [version] '9.8.7'
+                    $Name -eq 'D:\modules\Pester\9.8.7\Pester.psd1'
                 }
         }
     }

@@ -16,7 +16,7 @@ function Get-ContainerRunContract {
         # The repo under test.
         RepoPath = '/repo'
 
-        # The folder of this action, which holds the shared Module.Tests.ps1.
+        # The folder of this action, which holds the shared ModuleExports.Tests.ps1.
         SharedTestsPath = '/shared'
 
         # The functions every action shares, among them how to run Pester.

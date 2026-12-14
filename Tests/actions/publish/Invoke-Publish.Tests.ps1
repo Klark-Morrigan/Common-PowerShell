@@ -14,6 +14,9 @@ Describe 'Invoke-Publish' {
 
         Mock Test-ModuleVersionPublished {
             $false }
+
+        # No test reads the progress lines; printed, they read like a real publish in the suite's output.
+        Mock Write-Host {}
     }
 
     Context 'no .psd1 found under SearchRoot' {

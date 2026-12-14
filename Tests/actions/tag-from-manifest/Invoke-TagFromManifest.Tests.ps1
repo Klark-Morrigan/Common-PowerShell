@@ -15,6 +15,9 @@ Describe 'Invoke-TagFromManifest' {
 
         Mock Import-PowerShellDataFile { [PSCustomObject] @{
             ModuleVersion = '1.0.2' } }
+
+        # No test reads the progress lines; printed, they read like a real push in the suite's output.
+        Mock Write-Host {}
     }
 
     Context 'when the tag already exists' {

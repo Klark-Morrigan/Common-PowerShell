@@ -5,6 +5,11 @@ BeforeAll {
 
 Describe 'Test-ModuleVersionPublished' {
 
+    # No test reads the progress lines; printed, they read like a real run in the suite's output.
+    BeforeEach {
+        Mock Write-Host {}
+    }
+
     Context 'when the version is not on PSGallery' {
 
         BeforeEach {

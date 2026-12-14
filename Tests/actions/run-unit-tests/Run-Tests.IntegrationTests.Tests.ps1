@@ -24,12 +24,29 @@ BeforeAll {
 
     $Script:LogPath = Join-Path $TestDrive 'logs\run.log'
 
+    # Unset, so a run of this suite on a GitHub runner sees the same output as anywhere else.
     $Script:Runs = Invoke-TestRunnerOverRepos `
         -RunnerPath $runnerPath `
         -Repos $repos `
         -TestsSubfolder 'Tests' `
         -WorkRoot $TestDrive `
-        -ExtraArgumentsByRepo @{ 'failing-test-logged' = @('-LogPath', $Script:LogPath) }
+        -ExtraArgumentsByRepo @{ 'failing-test-logged' = @('-LogPath', $Script:LogPath) } `
+        -Environment @{ GITHUB_ACTIONS = $null }
+
+    $Script:GitHubRuns = Invoke-TestRunnerOverRepos `
+        -RunnerPath $runnerPath `
+        -Repos ([ordered]@{ 'failing-test-on-github' = $failingSuite }) `
+        -TestsSubfolder 'Tests' `
+        -WorkRoot $TestDrive `
+        -Environment @{ GITHUB_ACTIONS = 'true' }
+
+    $Script:WithoutTestsRoot = & pwsh `
+        -NoProfile `
+        -NonInteractive `
+        -File $runnerPath *>&1 |
+        Out-String
+
+    $Script:WithoutTestsRootExitCode = $LASTEXITCODE
 }
 
 Describe 'Run-Tests.IntegrationTests' {
@@ -137,6 +154,53 @@ Describe 'Run-Tests.IntegrationTests' {
             $Script:Runs['no-tests-folder'].
                 Output |
                 Should -Match 'No unit test files found'
+        }
+    }
+
+    Context 'a test fails on a GitHub runner' {
+
+        # The annotation is what puts the failure on the pull request's line,
+        # so its file and line are the point.
+        It 'writes an error annotation at the failed assertion, titled and named' {
+
+            $Script:GitHubRuns['failing-test-on-github'].
+                Output |
+                Should -Match (
+                    '::error file=[^,]*Sample\.Tests\.ps1,line=1,title=Failed test::' +
+                    'Sample\.fails on purpose%0AExpected 2, but got 1\.')
+        }
+
+        It 'still ends by listing the failed test' {
+
+            $Script:GitHubRuns['failing-test-on-github'].
+                Output |
+                Should -Match '\[-\] test: Sample\.fails on purpose'
+        }
+    }
+
+    Context 'a test fails off a GitHub runner' {
+
+        It 'writes no annotation' {
+
+            $Script:Runs['failing-test'].
+                Output |
+                Should -Not -Match '::error'
+        }
+    }
+
+    # Without a repo to test, a run that went ahead would find nothing and pass.
+    Context 'no repo root is given' {
+
+        It 'fails' {
+
+            $Script:WithoutTestsRootExitCode |
+                Should -Not -Be 0
+        }
+
+        It 'names the missing parameter' {
+
+            $Script:WithoutTestsRoot |
+                Should -Match 'TestsRoot'
         }
     }
 

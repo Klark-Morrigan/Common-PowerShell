@@ -3,7 +3,7 @@
 #   The unit tests are every *.Tests.ps1 under <TestsRoot>\Tests\ that needs no Docker,
 #   plus the shared module registration test when the repo holds a module.
 #
-#   SharedModuleTestPath (the shared Module.Tests.ps1) is injected by the caller rather than derived here:
+#   SharedModuleTestPath (the shared ModuleRegistration.Tests.ps1) is injected by the caller rather than derived here:
 #   this file lives under lib\,
 #   so its own $PSScriptRoot would point at the wrong directory.
 #

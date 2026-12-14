@@ -23,10 +23,18 @@ function Invoke-ContainerTestRun {
         [string] $ModuleTestsRoot = ''
     )
 
+    $containerRepoPath = (Get-ContainerRunContract).RepoPath
+    $hostRepoRoot = $Mounts[$containerRepoPath]
+
+    # Without it, every failure would be reported at a path that exists only in the container.
+    if (-not $hostRepoRoot) {
+        throw "The mounts hold no host path for $containerRepoPath, where the container sees the repo."
+    }
+
     $containerScript = New-ContainerPesterScript `
         -TestPath $TestPath `
         -ModuleTestsRoot $ModuleTestsRoot `
-        -HostRepoRoot $Mounts[(Get-ContainerRunContract).RepoPath]
+        -HostRepoRoot $hostRepoRoot
 
     $volumeArguments = foreach ($containerPath in $Mounts.Keys) {
         '--volume'

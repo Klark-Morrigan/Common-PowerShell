@@ -27,31 +27,15 @@
 #>
 
 param(
-    [string] $TestsRoot = (Get-Location).Path
+    # Mandatory: without a repo to test, a run would find nothing and pass.
+    [Parameter(Mandatory)]
+    [string] $TestsRoot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# ---------------------------------------------------------------------------
-# Functions every action shares, one per file under ..\lib\.
-#
-# Those under ..\lib\pester\ are how every test runner runs Pester;
-# the loop loads the whole folder,
-# so a function added there needs no line here.
-# ---------------------------------------------------------------------------
-
-$sharedLibDir = [IO.Path]::Combine($PSScriptRoot, '..', 'lib')
-
-. ([IO.Path]::Combine($sharedLibDir, 'Format-GitHubErrorAnnotation.ps1'))
-
-$pesterFunctionFiles = Get-ChildItem `
-    -LiteralPath ([IO.Path]::Combine($sharedLibDir, 'pester')) `
-    -Filter '*.ps1'
-
-foreach ($pesterFunctionFile in $pesterFunctionFiles) {
-    . $pesterFunctionFile.FullName
-}
+. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Import-PesterRunnerFunctions.ps1'))
 
 $integrationDir = [IO.Path]::Combine(
     $TestsRoot,

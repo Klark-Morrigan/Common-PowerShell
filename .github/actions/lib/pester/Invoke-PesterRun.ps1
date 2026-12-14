@@ -26,11 +26,10 @@ function Invoke-PesterRun {
         [string] $ReportRoot = ''
     )
 
-    $null = Install-RequiredPester
+    $pester = Install-RequiredPester
 
-    Import-Module `
-        -Name Pester `
-        -RequiredVersion (Get-RequiredPesterVersion)
+    # By its path, so no other installed copy can be the one that loads.
+    Import-Module -Name $pester.Path
 
     $config = New-PesterConfiguration
     $config.Run.Path = $Path

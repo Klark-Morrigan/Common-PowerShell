@@ -1,6 +1,7 @@
 BeforeAll {
 
     . "$PSScriptRoot\..\..\..\..\.github\actions\lib\Format-GitHubErrorAnnotation.ps1"
+    . "$PSScriptRoot\..\..\..\..\.github\actions\lib\Write-AnnotationLimitNotice.ps1"
     . "$PSScriptRoot\..\..\..\..\.github\actions\lib\pester\Write-PesterFailureAnnotations.ps1"
     . "$PSScriptRoot\Fixtures\New-PesterFailureStub.ps1"
 }
@@ -18,6 +19,10 @@ Describe 'Write-PesterFailureAnnotations' {
         # Shows every argument, so each test sees what the annotation was made from.
         Mock Format-GitHubErrorAnnotation {
             "annotation|$File|$Line|$Title|$Message"
+        }
+
+        Mock Write-AnnotationLimitNotice {
+            $Script:WrittenLines.Add("limit notice|$AnnotationCount")
         }
     }
 
@@ -37,9 +42,8 @@ Describe 'Write-PesterFailureAnnotations' {
 
             Write-PesterFailureAnnotations -Failures (New-PesterFailureStub)
 
-            $Script:WrittenLines | Should -Be @(
-                "annotation|D:\repo\Tests\Suite.Tests.ps1|7|Failed test|Suite.fails`nExpected 0, but got 1."
-            )
+            $Script:WrittenLines[0] |
+                Should -Be "annotation|D:\repo\Tests\Suite.Tests.ps1|7|Failed test|Suite.fails`nExpected 0, but got 1."
         }
     }
 
@@ -49,15 +53,14 @@ Describe 'Write-PesterFailureAnnotations' {
 
             Write-PesterFailureAnnotations -Failures (New-PesterFailureStub -Messages @())
 
-            $Script:WrittenLines | Should -Be @(
-                'annotation|D:\repo\Tests\Suite.Tests.ps1|7|Failed test|Suite.fails'
-            )
+            $Script:WrittenLines[0] |
+                Should -Be 'annotation|D:\repo\Tests\Suite.Tests.ps1|7|Failed test|Suite.fails'
         }
     }
 
     Context 'several failures' {
 
-        It 'writes one annotation each, in order' {
+        It 'writes one annotation each, in order, then the limit notice for their count' {
 
             $failures = @(
                 New-PesterFailureStub -Name 'First.fails'
@@ -68,9 +71,10 @@ Describe 'Write-PesterFailureAnnotations' {
 
             Write-PesterFailureAnnotations -Failures $failures
 
-            $Script:WrittenLines | Should -HaveCount 2
+            $Script:WrittenLines | Should -HaveCount 3
             $Script:WrittenLines[0] | Should -BeLike '*|Failed test|First.fails*'
             $Script:WrittenLines[1] | Should -BeLike '*|Failed setup or teardown|Second*'
+            $Script:WrittenLines[2] | Should -Be 'limit notice|2'
         }
     }
 }

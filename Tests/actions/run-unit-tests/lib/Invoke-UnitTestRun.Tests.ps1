@@ -21,7 +21,7 @@ Describe 'Invoke-UnitTestRun' {
 
         # The shared module test exists on disk,
         # so only the module folder decides whether it runs.
-        $Script:SharedModuleTest = Join-Path $TestDrive 'Module.Tests.ps1'
+        $Script:SharedModuleTest = Join-Path $TestDrive 'ModuleRegistration.Tests.ps1'
 
         Set-Content `
             -LiteralPath $Script:SharedModuleTest `

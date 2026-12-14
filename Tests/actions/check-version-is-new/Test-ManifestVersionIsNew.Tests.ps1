@@ -7,6 +7,9 @@ Describe 'Test-ManifestVersionIsNew' {
 
     BeforeEach {
 
+        # No test reads the verdict line; printed, it reads like a real check in the suite's output.
+        Mock Write-Host {}
+
         Mock Import-PowerShellDataFile { [PSCustomObject] @{
             ModuleVersion = '1.0.2' } }
     }

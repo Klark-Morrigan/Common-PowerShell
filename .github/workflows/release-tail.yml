@@ -13,13 +13,13 @@ name: Release tail (tag, publish, GitHub release)
 # GitHub Release needs both, so they were already sequential. One job means
 # one checkout instead of three.
 #
-# Composite resolution mirrors tag.yml / publish.yml: every Common-PowerShell
-# composite is referenced by a local `./` path, never a fully-qualified
-# `@master` ref, so the source repo dogfoods its own working copy and the
-# eager-resolution failure mode (see ci-powershell.yml header) is avoided.
-# External consumers get a conditional sparse checkout of Common-PowerShell
-# into `.powershell-common/`; Common-Automation composites are always fetched
-# into `.common-automation/`.
+# Composite resolution mirrors tag.yml / publish.yml: every composite is a
+# local `./` path, never a fully-qualified `@master` ref, which avoids the
+# eager-resolution failure mode (see the ci-powershell.yml header).
+# Common-PowerShell's composites are staged into `.powershell-common/`, at
+# master for a consumer and at the commit under test for this repo, so the
+# source repo dogfoods its own copy along the path a consumer takes.
+# Common-Automation composites are fetched into `.common-automation/`.
 
 on:
   workflow_call:
@@ -59,8 +59,15 @@ jobs:
     # Tag push and GitHub Release both need write access to repo contents.
     permissions:
       contents: write
+    # Exposed for back-compat. Publish and the GitHub Release do not gate on it:
+    # the tag is pushed before publish and the two are not atomic, so "a tag was
+    # just created" is not a safe proxy for "this version still needs publishing".
+    # Each downstream step is instead idempotent against its real artifact
+    # (PSGallery / the GitHub Release), so the pipeline self-heals on retry.
+    # See release.yml's check-version gate (PSGallery-based) for why the job
+    # only runs when there is work.
     outputs:
-      tag_created: ${{ steps.gate.outputs.tag_created }}
+      tag_created: ${{ steps.tag.outputs.tag_created }}
     steps:
       - name: Check out caller repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
@@ -70,11 +77,12 @@ jobs:
           fetch-depth: 0
 
       - name: Stage Common-PowerShell composites
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           repository: Klark-Morrigan/Common-PowerShell
-          ref: master
+          ref: >-
+            ${{ github.repository == 'Klark-Morrigan/Common-PowerShell'
+            && github.sha || 'master' }}
           path: .powershell-common
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false
@@ -91,35 +99,11 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # --- Tag the manifest version ----------------------------------------
-      - name: tag-from-manifest (self)
-        id: tag-self
-        if: github.repository == 'Klark-Morrigan/Common-PowerShell'
-        uses: ./.github/actions/tag-from-manifest
-        with:
-          psd1: ${{ inputs.psd1 }}
-      - name: tag-from-manifest (consumer)
-        id: tag-consumer
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
+      - name: tag-from-manifest
+        id: tag
         uses: ./.powershell-common/.github/actions/tag-from-manifest
         with:
           psd1: ${{ inputs.psd1 }}
-
-      # Collapse the self/consumer tag outputs into one value, exposed as the
-      # workflow output for back-compat. NOTE: publish and the GitHub Release no
-      # longer gate on this. The tag is pushed before publish and the two are
-      # not atomic, so "a tag was just created" is not a safe proxy for "this
-      # version still needs publishing". Each downstream step is instead made
-      # idempotent against its real artifact (PSGallery / the GitHub Release),
-      # so the pipeline self-heals on retry. See release.yml's check-version
-      # gate (PSGallery-based) for why the job only runs when there is work.
-      - name: Resolve tag-created gate
-        id: gate
-        shell: bash
-        env:
-          TAG_CREATED: >-
-            ${{ steps.tag-self.outputs.tag_created ||
-                steps.tag-consumer.outputs.tag_created }}
-        run: echo "tag_created=$TAG_CREATED" >> "$GITHUB_OUTPUT"
 
       # --- Publish to PSGallery --------------------------------------------
       # Invoke-Publish self-skips when the version is already on the gallery, so
@@ -130,14 +114,7 @@ jobs:
         with:
           value: ${{ secrets.PSGALLERY_API_KEY }}
           name: PSGALLERY_API_KEY
-      - name: publish (self)
-        if: github.repository == 'Klark-Morrigan/Common-PowerShell'
-        uses: ./.github/actions/publish
-        with:
-          module-path: ${{ inputs.module-path }}
-          api-key: ${{ secrets.PSGALLERY_API_KEY }}
-      - name: publish (consumer)
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
+      - name: publish
         uses: ./.powershell-common/.github/actions/publish
         with:
           module-path: ${{ inputs.module-path }}

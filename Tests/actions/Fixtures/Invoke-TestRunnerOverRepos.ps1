@@ -1,9 +1,7 @@
 # Runs a test runner script over small throwaway repos,
-# one child PowerShell each, all at once,
-# and returns what each run printed and how it exited.
+# one child PowerShell each, all at once, and returns what each run printed and how it exited.
 #
-#   A runner cannot be called from inside a suite:
-#   it starts Pester,
+#   A runner cannot be called from inside a suite: it starts Pester,
 #   and Pester refuses to start a run inside its own run.
 #
 #   A child process has no such run.
@@ -11,10 +9,13 @@
 #   Repos maps a repo name to the text of its one test file,
 #   or to $null for a repo with no test folder at all.
 #
-#   Each repo is written under WorkRoot,
-#   with its test file in TestsSubfolder.
+#   Each repo is written under WorkRoot, with its test file in TestsSubfolder.
 #
 #   ExtraArgumentsByRepo maps a repo name to further arguments for its run.
+#
+#   Environment maps variable names to the values every child sees, $null to unset one.
+#   Environment variables belong to the whole process, so they are set around all the
+#   children at once and put back afterwards; a run that needs other values is a call of its own.
 #
 #   Returns a hashtable of repo name to an object with ExitCode and Output.
 #
@@ -24,7 +25,8 @@ function Invoke-TestRunnerOverRepos {
         [System.Collections.IDictionary] $Repos,
         [string] $TestsSubfolder,
         [string] $WorkRoot,
-        [hashtable] $ExtraArgumentsByRepo = @{}
+        [hashtable] $ExtraArgumentsByRepo = @{},
+        [hashtable] $Environment = @{}
     )
 
     $testFileName = 'Sample.Tests.ps1'
@@ -66,27 +68,52 @@ function Invoke-TestRunnerOverRepos {
 
     $results = @{}
 
-    $runs |
-        ForEach-Object `
-            -ThrottleLimit $everyRepoAtOnce `
-            -Parallel {
+    $valuesBefore = @{}
+    foreach ($variableName in $Environment.Keys) {
 
-                $extraArguments = @($_.ExtraArguments | Where-Object { $_ })
+        $valuesBefore[$variableName] = `
+            [Environment]::GetEnvironmentVariable($variableName)
 
-                $output = & pwsh `
-                    -NoProfile `
-                    -File $using:RunnerPath `
-                    -TestsRoot $_.Root `
-                    @extraArguments `
-                    *>&1
+        [Environment]::SetEnvironmentVariable(
+            $variableName,
+            $Environment[$variableName])
+    }
 
-                [PSCustomObject] @{
-                    Name = $_.Name
-                    ExitCode = $LASTEXITCODE
-                    Output = ($output | Out-String)
-                }
-            } |
-        ForEach-Object { $results[$_.Name] = $_ }
+    try {
+        $runs |
+            ForEach-Object `
+                -ThrottleLimit $everyRepoAtOnce `
+                -Parallel {
+
+                    $extraArguments = @($_.
+                        ExtraArguments |
+                        Where-Object { $_ })
+
+                    # NonInteractive: a runner asking for input would otherwise wait forever.
+                    $output = & pwsh `
+                        -NoProfile `
+                        -NonInteractive `
+                        -File $using:RunnerPath `
+                        -TestsRoot $_.Root `
+                        @extraArguments `
+                        *>&1
+
+                    [PSCustomObject] @{
+                        Name = $_.Name
+                        ExitCode = $LASTEXITCODE
+                        Output = ($output | Out-String)
+                    }
+                } |
+            ForEach-Object { $results[$_.Name] = $_ }
+    }
+    finally {
+        foreach ($variableName in $valuesBefore.Keys) {
+
+            [Environment]::SetEnvironmentVariable(
+                $variableName,
+                $valuesBefore[$variableName])
+        }
+    }
 
     return $results
 }

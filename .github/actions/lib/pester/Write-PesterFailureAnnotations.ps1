@@ -4,13 +4,18 @@
 #
 #   Failures takes the list Get-PesterFailures returns.
 #
-#   Depends on Format-GitHubErrorAnnotation being dot-sourced into the same scope.
+#   Depends on Format-GitHubErrorAnnotation and Write-AnnotationLimitNotice
+#   being dot-sourced into the same scope.
 #
 function Write-PesterFailureAnnotations {
 
     param(
         [object[]] $Failures = @()
     )
+
+    if ($Failures.Count -eq 0) {
+        return
+    }
 
     $messageLineBreak = "`n"
 
@@ -29,4 +34,6 @@ function Write-PesterFailureAnnotations {
                 -Title "Failed $($failure.Kind)"
         )
     }
+
+    Write-AnnotationLimitNotice -AnnotationCount $Failures.Count
 }
