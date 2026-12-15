@@ -155,8 +155,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'0.9.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'0.9.0' } } `
+                -ParameterFilter { $ListAvailable }
         }
 
         It 'calls Install-Module' {
@@ -189,8 +189,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'1.0.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'1.0.0' } } `
+                -ParameterFilter { $ListAvailable }
         }
 
         It 'does not call Install-Module' {
@@ -222,8 +222,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'2.5.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'2.5.0' } } `
+                -ParameterFilter { $ListAvailable }
         }
 
         It 'does not call Install-Module' {
@@ -280,8 +280,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'0.1.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'0.1.0' } } `
+                -ParameterFilter { $ListAvailable }
 
             Invoke-ModuleInstall -ModuleName 'Foo'
 
@@ -294,8 +294,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'0.1.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'0.1.0' } } `
+                -ParameterFilter { $ListAvailable }
 
             Invoke-ModuleInstall -ModuleName 'Foo'
 
@@ -323,8 +323,8 @@ Describe 'Invoke-ModuleInstall' {
                     [PSCustomObject] @{
                         Name = 'Foo'
                         Version = [Version]'1.1.0' }
-                )
-            } -ParameterFilter { $ListAvailable }
+                ) } `
+                -ParameterFilter { $ListAvailable }
 
             Invoke-ModuleInstall `
                 -ModuleName 'Foo' `
@@ -336,6 +336,7 @@ Describe 'Invoke-ModuleInstall' {
     }
 
     Context 'older version already loaded in the session' {
+
         # Guards against the two-versions-live trap: when a previous
         # session run imported an old version and Invoke-ModuleInstall
         # then installs a newer one, both end up loaded simultaneously
@@ -348,14 +349,14 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'1.0.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'1.0.0' } } `
+                -ParameterFilter { $ListAvailable }
 
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'0.9.0' }
-            } -ParameterFilter { -not $ListAvailable }
+                    Version = [Version]'0.9.0' } } `
+                -ParameterFilter { -not $ListAvailable }
 
             Invoke-ModuleInstall `
                 -ModuleName 'Foo' `
@@ -376,8 +377,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'1.0.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'1.0.0' } } `
+                -ParameterFilter { $ListAvailable }
 
             Invoke-ModuleInstall `
                 -ModuleName 'Foo' `
@@ -387,34 +388,55 @@ Describe 'Invoke-ModuleInstall' {
                 -Times 0
         }
 
-        It 'skips unload and reimport when target version is already the only loaded one' {
+        Context 'target version is already the only loaded one' {
 
-            # Avoids wasted reload work for script modules.
-            #
             # Reload only happens when there is a real mismatch
             # (multiple versions loaded, or loaded version differs from highest available).
             #
-            Mock Get-Module {
-                [PSCustomObject] @{
-                    Name = 'Foo'
-                    Version = [Version]'1.0.0' }
-            } -ParameterFilter { $ListAvailable }
+            # The loaded copy may still be invisible to the caller:
+            # a module another one pulled in through RequiredModules
+            # is loaded only in Common.PowerShell's session state.
 
-            Mock Get-Module {
-                [PSCustomObject] @{
-                    Name = 'Foo'
-                    Version = [Version]'1.0.0' }
-            } -ParameterFilter { -not $ListAvailable }
+            BeforeEach {
 
-            Invoke-ModuleInstall `
-                -ModuleName 'Foo' `
-                -MinimumVersion '1.0.0'
+                Mock Get-Module {
+                    [PSCustomObject] @{
+                        Name = 'Foo'
+                        Version = [Version]'1.0.0' } } `
+                    -ParameterFilter { $ListAvailable }
 
-            Should -Invoke Remove-Module `
-                -Times 0
+                Mock Get-Module {
+                    [PSCustomObject] @{
+                        Name = 'Foo'
+                        Version = [Version]'1.0.0' } } `
+                    -ParameterFilter { -not $ListAvailable }
+            }
 
-            Should -Invoke Import-Module `
-                -Times 0
+            It 'does not unload it' {
+
+                Invoke-ModuleInstall `
+                    -ModuleName 'Foo' `
+                    -MinimumVersion '1.0.0'
+
+                Should -Invoke Remove-Module `
+                    -Times 0
+            }
+
+            It 'imports the loaded version into the global scope without reloading it' {
+
+                Invoke-ModuleInstall `
+                    -ModuleName 'Foo' `
+                    -MinimumVersion '1.0.0'
+
+                Should -Invoke Import-Module `
+                    -Times 1 `
+                    -Exactly `
+                    -ParameterFilter {
+                        $Global -eq $true `
+                        -and $RequiredVersion -eq [Version]'1.0.0' `
+                        -and -not $Force
+                    }
+            }
         }
 
         It 'reloads when multiple versions are loaded even if one matches the target' {
@@ -427,8 +449,8 @@ Describe 'Invoke-ModuleInstall' {
             Mock Get-Module {
                 [PSCustomObject] @{
                     Name = 'Foo'
-                    Version = [Version]'1.0.0' }
-            } -ParameterFilter { $ListAvailable }
+                    Version = [Version]'1.0.0' } } `
+                -ParameterFilter { $ListAvailable }
 
             Mock Get-Module {
                 @(
@@ -439,8 +461,8 @@ Describe 'Invoke-ModuleInstall' {
                     [PSCustomObject] @{
                         Name = 'Foo'
                         Version = [Version]'0.9.0' }
-                )
-            } -ParameterFilter { -not $ListAvailable }
+                ) } `
+                -ParameterFilter { -not $ListAvailable }
 
             Invoke-ModuleInstall `
                 -ModuleName 'Foo' `

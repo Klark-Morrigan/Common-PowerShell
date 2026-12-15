@@ -12,6 +12,12 @@ history and the tag list.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Invoke-ModuleInstall` now imports the module into the caller's scope even when the right version is already loaded.
+  A module another module pulled in through `RequiredModules` was loaded only in Common.PowerShell's session state,
+  so the call skipped the import and left the caller relying on command auto-loading.
+
 ## [9.3.0] - 2026-07-07
 
 ### Added
