@@ -12,33 +12,6 @@ history and the tag list.
 
 ## [Unreleased]
 
-### Reusable CI
-
-The composite actions and reusable workflows ship from `master` as they merge, so consumers already run what this section lists.
-
-#### Breaking
-
-| Before | After | Why |
-|---|---|---|
-| `shell` input on `run-unit-tests` and the three lint actions | Removed; the actions always run `pwsh` | The family targets PowerShell 7 only, and Windows PowerShell 5.1 cannot parse the scripts |
-| Runner scripts default `-TestsRoot` | `-TestsRoot` is mandatory | A run without a repo found nothing and passed |
-| Two shared tests named `Module.Tests.ps1` | `ModuleRegistration.Tests.ps1` (unit) and `ModuleExports.Tests.ps1` (Docker host) | Two different tests shared one name |
-
-#### Changed
-
-- Every test runner pins Pester to 5.7.1 and installs it only when missing; Docker-host containers get the host's copy mounted, so none downloads it.
-- A test run fails on a `BeforeAll` or `AfterAll` that throws and on a test file that does not load, as well as on a failed test.
-- Every test runner ends its log with each failure's kind, name, file and line, and error, and on GitHub writes an error annotation at that line.
-- The Docker-host runner reports failures at the host's paths, so their annotations attach to the pull request.
-- The Docker-host runner names test files whose run could not happen, such as a container that did not start, apart from test files with failed tests.
-- The shared exports test installs a manifest's `RequiredModules` at the versions it declares, retrying a failed install.
-- When a step writes more than 10 error annotations, a log line says how many GitHub does not show.
-- Lint annotations escape the file path the way GitHub's toolkit does.
-
-#### Fixed
-
-- Unit test discovery excludes the Docker suites on a Linux runner too.
-
 ## [9.3.0] - 2026-07-07
 
 ### Added
