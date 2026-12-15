@@ -253,7 +253,7 @@ function Invoke-ModuleInstall {
     $alreadyCorrect =
         $loaded.Count -eq 1 -and
         $loaded[0].Version -eq $targetVersion
-        
+
     if ($alreadyCorrect) {
         # Without -Force the loaded copy is reused, not run again;
         # the import only adds it to the global module table.
