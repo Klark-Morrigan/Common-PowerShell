@@ -2,10 +2,10 @@ name: Publish to PSGallery
 
 # Reusable workflow - called from release.yml after the tag is created.
 #
-# Every `uses:` for an external composite is a local `./` path; the
-# composites are fetched into `.powershell-common/` / `.common-automation/` via
-# conditional / unconditional sparse checkouts. See ci-powershell.yml
-# header for the eager-resolution rationale.
+# Every `uses:` for a composite is a local `./` path into
+# `.powershell-common/` or `.common-automation/`, staged by sparse checkouts.
+# Common-PowerShell's composites come at master for a consumer, at the commit
+# under test for this repo. See the ci-powershell.yml header for both reasons.
 on:
   workflow_call:
     inputs:
@@ -37,11 +37,12 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
 
       - name: Stage Common-PowerShell composites
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           repository: Klark-Morrigan/Common-PowerShell
-          ref: master
+          ref: >-
+            ${{ github.repository == 'Klark-Morrigan/Common-PowerShell'
+            && github.sha || 'master' }}
           path: .powershell-common
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false
@@ -63,15 +64,7 @@ jobs:
           value: ${{ secrets.PSGALLERY_API_KEY }}
           name: PSGALLERY_API_KEY
 
-      - name: publish (self)
-        if: github.repository == 'Klark-Morrigan/Common-PowerShell'
-        uses: ./.github/actions/publish
-        with:
-          module-path: ${{ inputs.module-path }}
-          api-key: ${{ secrets.PSGALLERY_API_KEY }}
-
-      - name: publish (consumer)
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
+      - name: publish
         uses: ./.powershell-common/.github/actions/publish
         with:
           module-path: ${{ inputs.module-path }}

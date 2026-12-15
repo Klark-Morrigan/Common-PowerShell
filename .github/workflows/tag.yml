@@ -8,9 +8,9 @@ name: Tag from manifest version
 # this workflow - see release.yml for the expected call pattern.
 #
 # Every `uses:` for a Common-PowerShell composite is a local `./` path
-# (see ci-powershell.yml header for the eager-resolution rationale).
-# External consumers get a conditional sparse checkout of
-# Common-PowerShell at master into `.powershell-common/`.
+# into `.powershell-common/`, staged by a sparse checkout: at master for a
+# consumer, at the commit under test for this repo.
+# See the ci-powershell.yml header for both reasons.
 
 on:
   workflow_call:
@@ -30,7 +30,7 @@ jobs:
   run:
     runs-on: windows-latest
     outputs:
-      tag_created: ${{ steps.tag-self.outputs.tag_created || steps.tag-consumer.outputs.tag_created }}
+      tag_created: ${{ steps.tag.outputs.tag_created }}
     steps:
       - name: Check out caller repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
@@ -38,25 +38,18 @@ jobs:
           fetch-depth: 0
 
       - name: Stage Common-PowerShell composites
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           repository: Klark-Morrigan/Common-PowerShell
-          ref: master
+          ref: >-
+            ${{ github.repository == 'Klark-Morrigan/Common-PowerShell'
+            && github.sha || 'master' }}
           path: .powershell-common
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false
 
-      - name: tag-from-manifest (self)
-        id: tag-self
-        if: github.repository == 'Klark-Morrigan/Common-PowerShell'
-        uses: ./.github/actions/tag-from-manifest
-        with:
-          psd1: ${{ inputs.psd1 }}
-
-      - name: tag-from-manifest (consumer)
-        id: tag-consumer
-        if: github.repository != 'Klark-Morrigan/Common-PowerShell'
+      - name: tag-from-manifest
+        id: tag
         uses: ./.powershell-common/.github/actions/tag-from-manifest
         with:
           psd1: ${{ inputs.psd1 }}

@@ -16,17 +16,11 @@ inputs:
       expression in the description would fail manifest validation
       with `Unrecognized named-value: github`.
     required: true
-  shell:
-    description: >
-      Shell to use: 'powershell' for PowerShell 5.1, 'pwsh' for
-      PowerShell 7. Defaults to pwsh to match the rest of the CI bar.
-    required: false
-    default: pwsh
 
 runs:
   using: composite
   steps:
-    - shell: ${{ inputs.shell }}
+    - shell: pwsh
       # ${{ github.action_path }} is the directory where the runner downloaded
       # this action's files. Test-PowerShellParses.ps1 is co-located in
       # that same directory.

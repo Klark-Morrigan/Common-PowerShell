@@ -1,12 +1,16 @@
 <#
 .NOTES
-    Dot-sourced by Common.PowerShell.psm1. Module-internal helper for
-    Invoke-WithRetry - kept under Private\ (not Public\) so it is
-    excluded from the shared Module.Tests.ps1 export checks: the
-    retry/backoff hashtable contract should be free to evolve without
-    surfacing through the public API. The strategy factories in this
-    module produce well-formed hashtables, so this guard only fires for
-    hand-rolled strategies (a supported but error-prone path).
+    Dot-sourced by Common.PowerShell.psm1.
+
+    Module-internal helper for Invoke-WithRetry -
+    kept under Private\ (not Public\) so it is excluded from
+    the shared module registration and exports checks:
+    the retry/backoff hashtable contract should be free to evolve
+    without surfacing through the public API.
+
+    The strategy factories in this module produce well-formed hashtables,
+    so this guard only fires for hand-rolled strategies
+    (a supported but error-prone path).
 #>
 
 function Assert-RetryStrategyShape {
@@ -28,17 +32,28 @@ function Assert-RetryStrategyShape {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)] [hashtable] $Strategy,
-        [Parameter(Mandatory)] [string]    $Kind,        # 'Retry' or 'Backoff'
-        [Parameter(Mandatory)] [string]    $ActionKey    # 'ShouldRetry' or 'GetDelay'
+        [Parameter(Mandatory)]
+        [hashtable] $Strategy,
+
+        # 'Retry' or 'Backoff'
+        [Parameter(Mandatory)]
+        [string] $Kind,
+
+        # 'ShouldRetry' or 'GetDelay'
+        [Parameter(Mandatory)]
+        [string] $ActionKey
     )
 
-    if (-not $Strategy.ContainsKey('Name') -or $Strategy.Name -isnot [string]) {
+    if (-not $Strategy.ContainsKey('Name') `
+            -or $Strategy.Name -isnot [string]) {
+
         throw [System.ArgumentException]::new(
             "$Kind strategy is missing a string 'Name' key.")
     }
-    if (-not $Strategy.ContainsKey($ActionKey) -or
-        $Strategy[$ActionKey] -isnot [scriptblock]) {
+
+    if (-not $Strategy.ContainsKey($ActionKey) `
+            -or $Strategy[$ActionKey] -isnot [scriptblock]) {
+
         throw [System.ArgumentException]::new(
             "$Kind strategy '$($Strategy.Name)' is missing a scriptblock " +
             "'$ActionKey' key.")

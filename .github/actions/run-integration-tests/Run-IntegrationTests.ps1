@@ -3,95 +3,107 @@
     Runs integration tests in Docker containers.
 
 .DESCRIPTION
-    Canonical implementation for the Infrastructure-* polyrepo family.
-    Called by the run-integration-tests composite action in CI, and by the
-    root-level Run-IntegrationTests.ps1 wrapper for local dev.
+    Called by the run-integration-tests composite action in CI,
+    and by the scripts\Run-IntegrationTests-InDocker.ps1 wrapper for local dev,
+    so a local run and a CI run behave alike.
 
-    Each *.Tests.ps1 file found under <TestsRoot>\Tests\Integration.DockerHost\
-    is run in its own mcr.microsoft.com/powershell container so integration
-    tests never affect the host environment. Local and CI runs use this same
-    script, so behaviour is identical in both environments.
+    Each *.Tests.ps1 file found under <TestsRoot>\Tests\Integration.DockerHost\ is run in its own container,
+    so integration tests never affect the host environment, or each other.
 
-    Also injects the shared Module.Tests.ps1 from this action directory, which
-    verifies that every FunctionsToExport entry is callable after Import-Module.
-    Uses the same module-directory convention as the unit test runner: a direct
-    subdirectory of TestsRoot whose name matches its .psd1. Any RequiredModules
-    declared in the manifest are installed from PSGallery inside the container
+    Also injects the shared ModuleExports.Tests.ps1 from this action directory,
+    which verifies that every FunctionsToExport entry is callable after Import-Module.
+
+    Uses the same module-directory convention as the unit test runner:
+    a direct subdirectory of TestsRoot whose name matches its .psd1.
+
+    Any RequiredModules declared in the manifest
+    are installed from PSGallery inside the container
     before the import is attempted.
 
-    Requires Docker to be available and running. On Windows use Docker Desktop
-    with Linux containers; on Linux Docker must be installed on the host.
+    Pester is installed once, on the host, at the pinned version, and mounted into every container,
+    so no container downloads it.
 
-    Integration tests run under PowerShell 7 only. The mcr.microsoft.com/powershell
-    image is Linux-based; PowerShell 5.1 is Windows-only and has no Docker image.
-    Unit tests cover 5.1 compatibility via ci-powershell.yml on windows-latest.
+    Each container's output ends with a list of everything that failed in it.
+
+    The run then closes by naming the test files with failures
+    and, apart from them, the test files whose run could not happen at all
+    (a container that did not start, a run that broke before any test result).
+
+    Either kind fails the run.
+
+    A test file that loads and holds no test passes.
+
+    Requires Docker to be available and running.
+
+    On Windows use Docker Desktop with Linux containers;
+    on Linux Docker must be installed on the host.
 
 .PARAMETER TestsRoot
-    Root directory of the repo under test. Tests\Integration.DockerHost\ must
-    be a direct descendant.
+    Root directory of the repo under test.
+
+    Tests\Integration.DockerHost\ must be a direct descendant.
 
 .PARAMETER DockerImage
-    Docker image to run tests in. Defaults to mcr.microsoft.com/powershell:latest.
-    Repos whose tests require system packages (e.g. openssh-server) that are
-    not available in the default image can pin a specific Ubuntu variant here,
+    Docker image to run tests in.
+
+    Defaults to mcr.microsoft.com/powershell:latest.
+
+    Repos whose tests require system packages (e.g. openssh-server) that are not available in the default image
+    can pin a specific Ubuntu variant here,
     e.g. mcr.microsoft.com/powershell:ubuntu-22.04.
 
-.EXAMPLE
-    .\Run-IntegrationTests.ps1 -TestsRoot C:\a_Code\Infrastructure-Secrets
+.PARAMETER TestFilePaths
+    Comma-separated absolute paths of the test files,
+    when the workflow's scan step has already found them.
+
+    Empty makes this script look for them itself.
+
+.PARAMETER ModuleDirName
+    Name of the module directory,
+    when the workflow's scan step has already found it.
+
+    Empty makes this script look for it itself.
 
 .EXAMPLE
-    .\Run-IntegrationTests.ps1 -TestsRoot C:\a_Code\Infrastructure-Vm-Users `
+    .\Run-IntegrationTests.ps1 `
+        -TestsRoot C:\a_Code\Infrastructure-Secrets
+
+.EXAMPLE
+    .\Run-IntegrationTests.ps1 `
+        -TestsRoot C:\a_Code\Infrastructure-Vm-Users `
         -DockerImage mcr.microsoft.com/powershell:ubuntu-22.04
 #>
 
 param(
-    [string] $TestsRoot      = $PSScriptRoot,
-    [string] $DockerImage    = 'mcr.microsoft.com/powershell:latest',
-    # Pre-discovered by the workflow scan step to avoid scanning twice.
-    # Comma-separated absolute paths; empty string triggers internal discovery.
-    [string] $TestFilePaths  = '',
-    # Pre-discovered module directory name from the workflow scan step.
-    # Empty string triggers internal detection.
-    [string] $ModuleDirName  = ''
+    # Mandatory: without a repo to test, a run would find nothing and pass.
+    [Parameter(Mandatory)]
+    [string] $TestsRoot,
+
+    [string] $DockerImage = 'mcr.microsoft.com/powershell:latest',
+    [string] $TestFilePaths = '',
+    [string] $ModuleDirName = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-. ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Find-ModuleDirectory.ps1'))
+# Functions every action shares, one per file under ..\lib\.
+$sharedLibDir = [IO.Path]::Combine($PSScriptRoot, '..', 'lib')
+
+. ([IO.Path]::Combine($sharedLibDir, 'Find-ModuleDirectory.ps1'))
+. ([IO.Path]::Combine($sharedLibDir, 'Import-PesterRunnerFunctions.ps1'))
 
 # ---------------------------------------------------------------------------
-# Pure helper functions.
+# This action's own functions, one per file under lib\.
 # ---------------------------------------------------------------------------
 
-# Splits a comma-separated list of absolute paths into FileInfo objects,
-# dropping any empty entries produced by consecutive commas.
-function ConvertTo-TestFileInfos {
-    param([string] $CsvPaths)
-    $items = @($CsvPaths -split ',' |
-        Where-Object { $_ } |
-        ForEach-Object { [System.IO.FileInfo]$_ })
-    # Unary comma prevents PowerShell from unrolling a single-element or empty
-    # array when the caller assigns the return value without @() wrapping.
-    , $items
+$ownFunctionFiles = Get-ChildItem `
+    -LiteralPath ([IO.Path]::Combine($PSScriptRoot, 'lib')) `
+    -Filter '*.ps1'
+
+foreach ($ownFunctionFile in $ownFunctionFiles) {
+    . $ownFunctionFile.FullName
 }
-
-# Converts an absolute host path to its /repo/-prefixed container equivalent,
-# normalising backslashes to forward slashes for Linux container paths.
-function Get-ContainerRelativePath {
-    param(
-        [string]             $ResolvedRoot,
-        [System.IO.FileInfo] $File
-    )
-    $rel = $File.FullName.Substring($ResolvedRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
-    "/repo/$($rel.Replace('\', '/'))"
-}
-
-# ---------------------------------------------------------------------------
-# Main execution - skipped when dot-sourced for unit testing.
-# ---------------------------------------------------------------------------
-
-if ($MyInvocation.InvocationName -ne '.') {
 
 # ---------------------------------------------------------------------------
 # Verify Docker is available.
@@ -102,131 +114,97 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 }
 
 # ---------------------------------------------------------------------------
-# Discover integration test files.
-#   When called from the workflow, pre-discovered values are passed in via
-#   $TestFilePaths and $ModuleDirName to avoid repeating the filesystem scan.
-#   When called directly (e.g. local dev), both params are empty and discovery
-#   runs here as before.
+# Find the test files and the module directory.
+#
+#   The workflow's scan step has usually found both and passes them in,
+#   which saves a second scan.
+#
+#   A direct call passes neither.
 # ---------------------------------------------------------------------------
 
-$integrationDir = [IO.Path]::Combine($TestsRoot, 'Tests', 'Integration.DockerHost')
+$integrationDir = [IO.Path]::Combine(
+    $TestsRoot,
+    'Tests',
+    'Integration.DockerHost')
 
-if ($TestFilePaths) {
-    $testFiles = ConvertTo-TestFileInfos -CsvPaths $TestFilePaths
-} else {
-    $testFiles = @(Get-ChildItem -Path $integrationDir `
-        -Filter '*.Tests.ps1' -Recurse -ErrorAction SilentlyContinue)
+$testFiles = $TestFilePaths `
+    ? (ConvertTo-TestFileInfos -CsvPaths $TestFilePaths) `
+    : @(Get-ChildItem `
+        -Path $integrationDir `
+        -Filter '*.Tests.ps1' `
+        -Recurse `
+        -ErrorAction SilentlyContinue)
+
+$moduleDir = $ModuleDirName `
+    ? [System.IO.DirectoryInfo][IO.Path]::Combine($TestsRoot, $ModuleDirName) `
+    : (Find-ModuleDirectory -RootPath $TestsRoot)
+
+$sharedTestFileName = 'ModuleExports.Tests.ps1'
+
+if (-not $moduleDir) {
+
+    Write-Host `
+        "No module folder found under $TestsRoot - skipping the shared module exports test." `
+        -ForegroundColor DarkGray
 }
 
-# ---------------------------------------------------------------------------
-# Run each test file in its own container.
-#   The repo root is mounted at /repo inside the container. Pester is
-#   installed inside the container by each test run - it is not present
-#   in the base image. This matches the CI environment exactly.
-# ---------------------------------------------------------------------------
-
-# Resolve to an absolute path so the Docker volume mount is unambiguous.
+# Resolved to an absolute path so the Docker volume mount is unambiguous.
 $resolvedRoot = (Resolve-Path $TestsRoot).Path
 
-# ---------------------------------------------------------------------------
-# Detect module directory for the shared registration test.
-#   Same convention as the unit test runner: a direct subdirectory of
-#   TestsRoot whose name matches a .psd1 inside it.
-# ---------------------------------------------------------------------------
+$runs = Get-ContainerTestRuns `
+    -TestFiles $testFiles `
+    -ResolvedRoot $resolvedRoot `
+    -SharedTestFileName $sharedTestFileName `
+    -ModuleDirName ($moduleDir ? $moduleDir.Name : '')
 
-if ($ModuleDirName) {
-    $moduleDir = [System.IO.DirectoryInfo][IO.Path]::Combine($TestsRoot, $ModuleDirName)
-} else {
-    $moduleDir = Find-ModuleDirectory -RootPath $TestsRoot
-}
+if ($runs.Count -eq 0) {
 
-$sharedIntegrationTest = [IO.Path]::Combine($PSScriptRoot, 'Module.Tests.ps1')
-$resolvedActionDir     = (Resolve-Path $PSScriptRoot).Path
-
-$hasSharedTest = $moduleDir -and (Test-Path $sharedIntegrationTest)
-
-if (-not $testFiles -and -not $hasSharedTest) {
-    Write-Host "No integration test files found under $integrationDir." `
+    Write-Host `
+        "No integration test files found under $integrationDir." `
         -ForegroundColor Yellow
+
     exit 0
 }
 
-$failed = 0
-
-foreach ($file in $testFiles) {
-    $containerPath = Get-ContainerRelativePath -ResolvedRoot $resolvedRoot -File $file
-
-    Write-Host ''
-    Write-Host "---- $($file.Name) ----" -ForegroundColor Cyan
-
-    # The here-string expands $containerPath from the outer (host) scope.
-    # Variables prefixed with a backtick are left for the container's
-    # PowerShell session to evaluate.
-    $command = @"
-Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
-Import-Module Pester -MinimumVersion 5.0
-`$config = New-PesterConfiguration
-`$config.Run.Path         = '$containerPath'
-`$config.Output.Verbosity = 'Detailed'
-`$config.Run.PassThru     = `$true
-`$result = Invoke-Pester -Configuration `$config
-if (`$result.FailedCount -gt 0) { exit 1 }
-"@
-
-    docker run --rm `
-        --volume "${resolvedRoot}:/repo" `
-        $DockerImage `
-        pwsh -Command $command
-
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "$($file.Name) FAILED" -ForegroundColor Red
-        $failed++
-    }
-}
-
 # ---------------------------------------------------------------------------
-# Run the shared module exports integration test if a module dir was detected.
-#   Mounted at /shared inside the container so it is independent of the repo
-#   layout. MODULE_TESTS_ROOT points to the module directory inside /repo.
+# Mount what every container reads.
+#
+#   Pester is installed once, here on the host, and mounted into every container.
 # ---------------------------------------------------------------------------
 
-if ($hasSharedTest) {
-    $moduleContainerRoot = "/repo/$($moduleDir.Name)"
+$pester = Install-RequiredPester
+
+$mounts = New-ContainerMounts `
+    -RepoRoot $resolvedRoot `
+    -SharedTestsDir (Resolve-Path $PSScriptRoot).Path `
+    -ActionsLibDir (Resolve-Path $sharedLibDir).Path `
+    -Pester $pester
+
+# What every container shares, first: the place to look when a file could not run.
+Write-Host (
+    "Running $($runs.Count) test file(s) in $DockerImage, " +
+        "with Pester $($pester.Version) from $($pester.ModuleBase).") `
+    -ForegroundColor Cyan
+
+# ---------------------------------------------------------------------------
+# Run each test file in a container of its own, then close on the summary.
+# ---------------------------------------------------------------------------
+
+$exitCodesByName = [ordered]@{}
+
+foreach ($run in $runs) {
 
     Write-Host ''
-    Write-Host '---- Module.Tests.ps1 (shared) ----' -ForegroundColor Cyan
 
-    $command = @"
-Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
-Import-Module Pester -MinimumVersion 5.0
-`$env:MODULE_TESTS_ROOT = '$moduleContainerRoot'
-`$config = New-PesterConfiguration
-`$config.Run.Path         = '/shared/Module.Tests.ps1'
-`$config.Output.Verbosity = 'Detailed'
-`$config.Run.PassThru     = `$true
-`$result = Invoke-Pester -Configuration `$config
-if (`$result.FailedCount -gt 0) { exit 1 }
-"@
+    Write-Host `
+        "---- $($run.Name) ----" `
+        -ForegroundColor Cyan
 
-    docker run --rm `
-        --volume "${resolvedRoot}:/repo" `
-        --volume "${resolvedActionDir}:/shared" `
-        $DockerImage `
-        pwsh -Command $command
-
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host 'Module.Tests.ps1 (shared) FAILED' -ForegroundColor Red
-        $failed++
-    }
+    $exitCodesByName[$run.Name] = Invoke-ContainerTestRun `
+        -TestPath $run.TestPath `
+        -DockerImage $DockerImage `
+        -Mounts $mounts `
+        -ModuleTestsRoot $run.ModuleTestsRoot
 }
 
-Write-Host ''
-
-if ($failed -gt 0) {
-    Write-Host "$failed integration test file(s) failed." -ForegroundColor Red
-    exit 1
-}
-
-Write-Host 'All integration tests passed.' -ForegroundColor Green
-
-} # end if ($MyInvocation.InvocationName -ne '.')
+exit (Write-ContainerRunSummary -ExitCodesByName $exitCodesByName)

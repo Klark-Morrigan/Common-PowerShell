@@ -1,25 +1,18 @@
 name: Run SSH integration tests
 description: >
-  Installs Pester and runs *.Tests.ps1 files under
-  Tests/Integration.DockerTarget on the host runner. Used by the
-  integration job in ci-powershell.yml after the SSH test image has been
-  built. Tests run under PowerShell 7 only.
+  Runs the *.Tests.ps1 files under Tests/Integration.DockerTarget on the host runner
+  by calling Run-SshIntegrationTests.ps1 from Common-PowerShell.
+  The SSH test image the tests connect to must already be built.
 
 runs:
   using: composite
   steps:
-    - name: Install Pester
-      shell: pwsh
-      run: |
-        Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
-        Import-Module Pester -MinimumVersion 5.0 -ErrorAction Stop
-
     - name: Run SSH integration tests
       shell: pwsh
+      # ${{ github.action_path }} is substituted by the runner before PowerShell runs -
+      # it resolves to the directory where the action's files were downloaded.
+      #
+      # Run-SshIntegrationTests.ps1 is co-located in that directory.
       run: |
-        $config = New-PesterConfiguration
-        $config.Run.Path         = 'Tests/Integration.DockerTarget'
-        $config.Output.Verbosity = 'Detailed'
-        $config.Run.PassThru     = $true
-        $result = Invoke-Pester -Configuration $config
-        if ($result.FailedCount -gt 0) { exit 1 }
+        & "${{ github.action_path }}/Run-SshIntegrationTests.ps1" `
+          -TestsRoot '${{ github.workspace }}'

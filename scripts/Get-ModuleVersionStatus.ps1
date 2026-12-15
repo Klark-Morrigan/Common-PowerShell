@@ -25,7 +25,8 @@
     The module is the first direct subdirectory holding a .psd1 of the same name,
     as the CI actions find it.
 
-    Defaults to the current location.
+    Defaults to the repo this script is in, as Publish.ps1 does,
+    so a bare call reports on that repo from any folder, the .menu's row among them.
 
 .EXAMPLE
     .\Get-ModuleVersionStatus.ps1 -RepoPath C:\a_Code\Infrastructure-Network-Windows
@@ -36,7 +37,8 @@
 #>
 
 param(
-    [string] $RepoPath = (Get-Location).Path
+    # This script lives in scripts\, one level under the repo root.
+    [string] $RepoPath = (Split-Path -Parent $PSScriptRoot)
 )
 
 Set-StrictMode -Version Latest

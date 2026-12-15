@@ -3,8 +3,9 @@
     Discovers integration test files and optionally the module directory.
 
 .DESCRIPTION
-    Called by the scan-integration-tests composite action in CI. When
-    GITHUB_OUTPUT is set (i.e. running inside GitHub Actions) the results are
+    Called by the scan-integration-tests composite action in CI.
+
+    When GITHUB_OUTPUT is set (i.e. running inside GitHub Actions) the results are
     also written as step outputs so subsequent steps can gate on has-tests and
     avoid re-scanning the filesystem.
 
@@ -16,8 +17,9 @@
 
 .PARAMETER CheckModuleDir
     When specified, also detects a module directory: a direct subdirectory of
-    the current location whose name matches its .psd1 file. Needed for
-    Docker-host runs that inject the shared Module.Tests.ps1.
+    the current location whose name matches its .psd1 file.
+
+    Needed for Docker-host runs that inject the shared ModuleExports.Tests.ps1.
 
 .OUTPUTS
     PSCustomObject with:
@@ -26,7 +28,9 @@
       ModuleDir     [string]   - name of the detected module directory, or ''.
 
 .EXAMPLE
-    .\Find-IntegrationTests.ps1 -TestDir 'Tests/Integration.DockerHost' -CheckModuleDir
+    .\Find-IntegrationTests.ps1 `
+        -TestDir 'Tests/Integration.DockerHost' `
+        -CheckModuleDir
 #>
 
 param(
@@ -41,27 +45,31 @@ $ErrorActionPreference = 'Stop'
 
 . ([IO.Path]::Combine($PSScriptRoot, '..', 'lib', 'Find-ModuleDirectory.ps1'))
 
-$files = @(Get-ChildItem $TestDir -Filter '*.Tests.ps1' `
-               -Recurse -ErrorAction SilentlyContinue)
+$files = @(Get-ChildItem `
+    $TestDir `
+    -Filter '*.Tests.ps1' `
+    -Recurse `
+    -ErrorAction SilentlyContinue)
 
 $moduleDir = $null
 if ($CheckModuleDir) {
     $moduleDir = Find-ModuleDirectory -RootPath (Get-Location).Path
 }
 
-$hasTests      = $files.Count -gt 0 -or $null -ne $moduleDir
-$filePaths     = @($files | ForEach-Object { $_.FullName })
-$moduleDirName = if ($moduleDir) { $moduleDir.Name } else { '' }
+$hasTests = $files.Count -gt 0 -or $null -ne $moduleDir
+$filePaths = @($files | ForEach-Object { $_.FullName })
+$moduleDirName = $moduleDir ? $moduleDir.Name : ''
 
 # Write step outputs when running inside GitHub Actions.
 if ($env:GITHUB_OUTPUT) {
-    "has-tests=$($hasTests.ToString().ToLower())"  >> $env:GITHUB_OUTPUT
-    "test-file-paths=$($filePaths -join ',')"      >> $env:GITHUB_OUTPUT
-    "module-dir=$moduleDirName"                    >> $env:GITHUB_OUTPUT
+
+    "has-tests=$($hasTests.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+    "test-file-paths=$($filePaths -join ',')" >> $env:GITHUB_OUTPUT
+    "module-dir=$moduleDirName" >> $env:GITHUB_OUTPUT
 }
 
-[PSCustomObject]@{
-    HasTests      = $hasTests
+[PSCustomObject] @{
+    HasTests = $hasTests
     TestFilePaths = $filePaths
-    ModuleDir     = $moduleDirName
+    ModuleDir = $moduleDirName
 }
