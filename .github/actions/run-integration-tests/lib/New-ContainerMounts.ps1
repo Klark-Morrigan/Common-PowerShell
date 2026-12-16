@@ -6,6 +6,9 @@
 #
 #   Pester takes the module info Install-RequiredPester returns.
 #
+#   CommonPowerShellDir is the Common.PowerShell module folder of the checkout this action runs from,
+#   not of the repo under test.
+#
 #   Depends on Get-ContainerRunContract being dot-sourced into the same scope.
 #
 function New-ContainerMounts {
@@ -15,6 +18,7 @@ function New-ContainerMounts {
         [string] $RepoRoot,
         [string] $SharedTestsDir,
         [string] $ActionsLibDir,
+        [string] $CommonPowerShellDir,
         [object] $Pester
     )
 
@@ -27,6 +31,7 @@ function New-ContainerMounts {
         $contract.RepoPath = $RepoRoot
         $contract.SharedTestsPath = $SharedTestsDir
         $contract.ActionsLibPath = $ActionsLibDir
+        $contract.CommonPowerShellPath = $CommonPowerShellDir
         $pesterContainerPath = $Pester.ModuleBase
     }
 }

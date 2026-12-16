@@ -12,7 +12,53 @@ BeforeAll {
         throw 'MODULE_TESTS_ROOT env var is not set. This file must be run via Run-IntegrationTests.ps1.'
     }
 
-    . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Install-ManifestRequiredModule.ps1'))
+    . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-ContainerRunContract.ps1'))
+
+    # The installer, with the retry loop and single attempt it calls
+    # from this action's own module sources.
+    #
+    # Loaded into a module of its own, which exposes the installer alone.
+    #
+    # It stays loaded:
+    # Install-Module loads PowerShellGet inside it,
+    # and removing it would take PowerShellGet down mid-run.
+    #
+    # Loaded into this scope, the sources' functions would hide the tested module's own,
+    # when that module is Common.PowerShell.
+    #
+    # Imported as Common.PowerShell, they would sit beside the released copy
+    # the tested module may require, and its commands would resolve by load order.
+    #
+    $commonPowerShellRoot = (Get-ContainerRunContract).CommonPowerShellPath
+
+    $installerFiles = @(
+        [IO.Path]::Combine($PSScriptRoot, 'lib', 'Install-ManifestRequiredModule.ps1')
+
+        foreach ($sourceFile in @(
+                'Private/ModuleInstallation/Invoke-ModuleInstallAttempt.ps1'
+                'Private/Retry/Assert-RetryStrategyShape.ps1'
+                'Public/Retry/BackoffStrategies/New-ExponentialBackoffStrategy.ps1'
+                'Public/Retry/Invoke-WithRetry.ps1'
+                'Public/Retry/TransientErrorStrategies/New-TransientNetworkRetryStrategy.ps1'
+                'Public/Retry/TransientErrorStrategies/New-TransientPowerShellModuleInstallRetryStrategy.ps1'
+            )) {
+
+            [IO.Path]::Combine($commonPowerShellRoot, $sourceFile)
+        }
+    )
+
+    $null = New-Module `
+        -Name 'ManifestRequiredModuleInstaller' `
+        -ArgumentList (, $installerFiles) `
+        -ScriptBlock {
+            param([string[]] $Files)
+
+            foreach ($file in $Files) {
+                . $file
+            }
+
+            Export-ModuleMember -Function 'Install-ManifestRequiredModule'
+        }
 
     $psd1Path = `
         Get-ChildItem `

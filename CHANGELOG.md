@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `Common.PowerShell`, and to the reusable CI this repo ships, are documented in this file.
+All notable changes to `Common.PowerShell` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
@@ -11,6 +11,25 @@ Add entries under `[Unreleased]` as changes merge; at release the
 history and the tag list.
 
 ## [Unreleased]
+
+## [9.3.1] - 2026-12-16
+
+### Changed
+
+- `Invoke-ModuleInstall(String, Version)`
+  names the outdated copy in its install line,
+  such as "(installed: 0.9.0)",
+  so the line tells an upgrade from a first install.
+- `Invoke-ModuleInstall(String, Version)`
+  logs the loaded copies it unloads and the version it loads in their place.
+
+### Fixed
+
+- `Invoke-ModuleInstall(String, Version)`
+  now imports the module into the caller's scope even when the right version is already loaded.
+  A module another module pulled in through `RequiredModules` was loaded
+  only in Common.PowerShell's session state,
+  so the call skipped the import and left the caller relying on command auto-loading.
 
 ## [9.3.0] - 2026-07-07
 

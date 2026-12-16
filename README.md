@@ -63,8 +63,11 @@ are grouped on disk by concern; the retry family lives under
   throwing so the consumer sees the full picture in one run.
 - **`ConvertTo-Array`** - ensures a value is always an array regardless of
   whether PowerShell unrolled a single-item collection.
-- **`Invoke-ModuleInstall`** - installs a module from PSGallery if absent or
-  below the required minimum version, then imports it.
+
+**Module installation (`Public/ModuleInstallation/`)**
+
+- **`Invoke-ModuleInstall`** - installs a module from PSGallery if absent or below the required minimum version,
+  then loads it into the caller's scope.
 
 **Retry (`Public/Retry/`)** - subdivided by strategy category so each
 folder stays small as more factories land:
@@ -161,22 +164,39 @@ flow through `Invoke-ModuleInstall`.
 
 ```powershell
 # Inline bootstrap - cannot use Invoke-ModuleInstall to install itself.
-$_common = Get-Module -ListAvailable -Name Common.PowerShell |
-    Sort-Object Version -Descending | Select-Object -First 1
-if (-not $_common -or $_common.Version -lt [Version]'4.0.1') {
-    Install-Module Common.PowerShell -Scope CurrentUser -Force
+$_common = Get-Module `
+    -ListAvailable `
+    -Name Common.PowerShell |
+    Sort-Object Version -Descending |
+    Select-Object -First 1
+
+if (-not $_common `
+        -or $_common.Version -lt [Version]'9.3.1') {
+
+    Install-Module Common.PowerShell `
+        -Scope CurrentUser `
+        -Force
+
     # Re-query so the comparison below uses the freshly installed version.
-    $_common = Get-Module -ListAvailable -Name Common.PowerShell |
-        Sort-Object Version -Descending | Select-Object -First 1
+    $_common = Get-Module `
+        -ListAvailable `
+        -Name Common.PowerShell |
+        Sort-Object Version -Descending |
+        Select-Object -First 1
 }
-# Reload only when the loaded state differs from the target (multiple
-# versions live, or wrong version live). Mirrors the conditional in
-# Invoke-ModuleInstall - inlined here because the bootstrap installs
-# the very module that defines that function.
+
+# Reload only when several versions are loaded, or the loaded one is not the newest installed.
 $_loaded = @(Get-Module -Name Common.PowerShell)
-if ($_loaded.Count -ne 1 -or $_loaded[0].Version -ne $_common.Version) {
-    if ($_loaded) { $_loaded | Remove-Module -Force }
-    Import-Module Common.PowerShell -Force -ErrorAction Stop
+if ($_loaded.Count -ne 1 `
+        -or $_loaded[0].Version -ne $_common.Version) {
+
+    if ($_loaded) {
+        $_loaded |
+            Remove-Module -Force
+    }
+    Import-Module Common.PowerShell `
+        -Force `
+        -ErrorAction Stop
 }
 ```
 
@@ -301,7 +321,8 @@ sees the full picture in one run rather than fixing one field at a time.
 | `-Context`     | string        | Yes      | Identifies the object in error messages, e.g. `"VM 'ubuntu-01'"` |
 
 ```powershell
-Assert-RequiredProperties -Object $vm `
+Assert-RequiredProperties `
+    -Object $vm `
     -Properties @('vmName', 'ipAddress') `
     -Context "VM '$($vm.vmName)'"
 ```
@@ -320,15 +341,25 @@ scalar, and returns an existing array unchanged. Use after any pipeline or
 
 ```powershell
 $entries = ConvertTo-Array ($json | ConvertFrom-Json)
-foreach ($entry in $entries) { ... }   # safe even when $json had one element
+
+foreach ($entry in $entries) { # safe even when $json had one element
+    ...
+}
 ```
 
 ---
 
 ### `Invoke-ModuleInstall`
 
-Installs a module from PSGallery if absent or below the minimum required
-version, then imports it.
+Installs a module from PSGallery if absent or below the minimum required version,
+then loads the highest installed version into the global scope,
+so the calling script's commands resolve to that version.
+
+- The install is for the current user, and rides out the gallery's transient failures for about 5 min.
+  A permanent failure, such as a misspelt name, fails at once.
+- Loaded copies of other versions are unloaded first.
+- A copy of that version already loaded is reused, not run again,
+  including one another module loaded through `RequiredModules`.
 
 | Parameter        | Type    | Required | Description                                                     |
 |------------------|---------|----------|-----------------------------------------------------------------|
@@ -337,10 +368,13 @@ version, then imports it.
 
 ```powershell
 # Install with a minimum version constraint
-Invoke-ModuleInstall -ModuleName 'Pester' -MinimumVersion '5.0'
+Invoke-ModuleInstall `
+    -ModuleName 'Pester' `
+    -MinimumVersion '5.0'
 
 # Install if absent, accept any version
-Invoke-ModuleInstall -ModuleName 'Posh-SSH'
+Invoke-ModuleInstall `
+    -ModuleName 'Posh-SSH'
 ```
 
 ---
@@ -383,8 +417,11 @@ Invoke-WithExitCodeRetry `
     -OperationName 'netsh portproxy add' `
     -ScriptBlock {
         & netsh interface portproxy add v4tov4 `
-            listenaddress=0.0.0.0 listenport=2222 `
-            connectaddress=192.168.137.10 connectport=22 | Out-Null
+            listenaddress=0.0.0.0 `
+            listenport=2222 `
+            connectaddress=192.168.137.10 `
+            connectport=22 |
+            Out-Null
     }
 ```
 
@@ -419,14 +456,16 @@ pass one explicitly.
 $json = Invoke-WithRetry `
     -OperationName 'Adoptium release lookup' `
     -RetryStrategy (New-TransientNetworkRetryStrategy) `
-    -ScriptBlock   { Invoke-RestMethod $uri }
+    -ScriptBlock { Invoke-RestMethod $uri }
 
 # File-lock with a tighter attempt budget.
 Invoke-WithRetry `
     -OperationName 'delete VHDX' `
     -RetryStrategy (New-FileLockRetryStrategy) `
-    -MaxAttempts   5 `
-    -ScriptBlock   { Remove-Item $vhdxPath -Force -ErrorAction Stop }
+    -MaxAttempts 5 `
+    -ScriptBlock { Remove-Item $vhdxPath `
+        -Force `
+        -ErrorAction Stop }
 ```
 
 ---
@@ -444,14 +483,14 @@ Takes no parameters. Returns:
 
 ```powershell
 @{
-    Name        = 'TransientNetwork'
+    Name = 'TransientNetwork'
     ShouldRetry = { param($ErrorRecord) <bool> }
 }
 ```
 
 ```powershell
 Invoke-WithRetry `
-    -ScriptBlock   { Invoke-RestMethod $uri } `
+    -ScriptBlock { Invoke-RestMethod $uri } `
     -RetryStrategy (New-TransientNetworkRetryStrategy)
 ```
 
@@ -470,16 +509,19 @@ Takes no parameters. Returns:
 
 ```powershell
 @{
-    Name        = 'FileLock'
+    Name = 'FileLock'
     ShouldRetry = { param($ErrorRecord) <bool> }
 }
 ```
 
 ```powershell
 Invoke-WithRetry `
-    -ScriptBlock   { Remove-Item -Path $vhdxPath -Force -ErrorAction Stop } `
+    -ScriptBlock { Remove-Item `
+        -Path $vhdxPath `
+        -Force `
+        -ErrorAction Stop } `
     -RetryStrategy (New-FileLockRetryStrategy) `
-    -MaxAttempts   5
+    -MaxAttempts 5
 ```
 
 ---
@@ -499,14 +541,14 @@ Takes no parameters. Returns:
 
 ```powershell
 @{
-    Name        = 'TransientPowerShellModuleInstall'
+    Name = 'TransientPowerShellModuleInstall'
     ShouldRetry = { param($ErrorRecord) <bool> }
 }
 ```
 
 ```powershell
 Invoke-WithRetry `
-    -ScriptBlock   { Install-Module Foo -ErrorAction Stop } `
+    -ScriptBlock { Install-Module Foo -ErrorAction Stop } `
     -RetryStrategy @(
         (New-TransientPowerShellModuleInstallRetryStrategy),
         (New-TransientNetworkRetryStrategy)
@@ -523,7 +565,7 @@ All four factories return the same hashtable shape consumed by
 
 ```powershell
 @{
-    Name     = '<curve name>'
+    Name = '<curve name>'
     GetDelay = { param($Attempt, $LastError) <seconds> }
 }
 ```
@@ -545,7 +587,9 @@ Defaults (2s initial, 30s cap) suit the currently known call sites
 | `-MaxIntervalSeconds`  | int  | No       | Upper bound per attempt. Default `30`.       |
 
 ```powershell
-$backoff = New-ExponentialBackoffStrategy -InitialDelaySeconds 1 -MaxIntervalSeconds 10
+$backoff = New-ExponentialBackoffStrategy `
+    -InitialDelaySeconds 1 `
+    -MaxIntervalSeconds 10
 ```
 
 ---
@@ -561,7 +605,10 @@ Formula: `delay = min(StepSeconds * Attempt, MaxIntervalSeconds)`.
 | `-MaxIntervalSeconds` | int  | No       | Upper bound per attempt. Default `30`.       |
 
 ```powershell
-$backoff = New-LinearBackoffStrategy -StepSeconds 2 -MaxIntervalSeconds 10
+$backoff = New-LinearBackoffStrategy `
+    -StepSeconds 2 `
+    -MaxIntervalSeconds 10
+
 # Delays: 2, 4, 6, 8, 10, 10, ...
 ```
 
@@ -596,10 +643,15 @@ deadline-aware backoff).
 | `-Name`          | string      | No       | Label surfaced by `Invoke-WithRetry` in the per-retry warning. Default `Custom`. |
 
 ```powershell
-$jittered = New-CustomBackoffStrategy -Name 'JitteredExponential' `
+$jittered = New-CustomBackoffStrategy `
+    -Name 'JitteredExponential' `
     -DelayProvider {
         param($Attempt, $LastError)
-        $base = [Math]::Min(2 * [Math]::Pow(2, $Attempt - 1), 30)
+
+        $base = [Math]::Min(
+            2 * [Math]::Pow(2, $Attempt - 1),
+            30)
+
         $base + (Get-Random -Minimum 0 -Maximum 2)
     }
 ```
@@ -647,11 +699,17 @@ absent. Pre-declaration is optional - any span first seen via
 | `-Skeleton` | object[]   | Yes      | Nested declaration: plain strings and/or `@{ Name; Children; Source }`.  |
 
 ```powershell
-Initialize-TimingSpanTree -Tree $tree -Skeleton @(
-    'Setup',
-    @{ Name = 'Phase 1'; Children = @('boot VM', 'wait for SSH') },
-    'Teardown'
-)
+Initialize-TimingSpanTree `
+    -Tree $tree `
+    -Skeleton @(
+        'Setup',
+        @{
+            Name = 'Phase 1';
+            Children = @(
+                'boot VM',
+                'wait for SSH') },
+        'Teardown'
+    )
 ```
 
 ---
@@ -671,9 +729,15 @@ The action's output streams back to the caller.
 | `-Source` | string      | No       | Provenance tag applied on first creation of the node.    |
 
 ```powershell
-Measure-TimingSpan -Tree $tree -Name 'Phase 1' -Action {
-    Measure-TimingSpan -Tree $tree -Name 'boot VM' -Action { Start-Vm }
-}
+Measure-TimingSpan `
+    -Tree $tree `
+    -Name 'Phase 1' `
+    -Action {
+        Measure-TimingSpan `
+            -Tree $tree `
+            -Name 'boot VM' `
+            -Action { Start-Vm }
+    }
 ```
 
 ---
@@ -693,7 +757,10 @@ Same accumulation and sticky-`Failed` semantics as `Measure-TimingSpan`.
 | `-Source`    | string  | No       | Provenance tag applied on first creation of the node.   |
 
 ```powershell
-Add-TimingSpanDuration -Tree $tree -Name 'provider: files' -ElapsedMs 1200
+Add-TimingSpanDuration `
+    -Tree $tree `
+    -Name 'provider: files' `
+    -ElapsedMs 1200
 ```
 
 ---
@@ -713,7 +780,9 @@ directory must exist.
 | `-Path`   | string  | Yes      | Destination JSON file (typically a per-invocation temp).|
 
 ```powershell
-Export-TimingSpanTree -Tree $tree -Path $env:TIMING_TREE_OUTPUT_PATH
+Export-TimingSpanTree `
+    -Tree $tree `
+    -Path $env:TIMING_TREE_OUTPUT_PATH
 ```
 
 ---
@@ -732,7 +801,9 @@ fails the parent's own end-of-run report.
 
 ```powershell
 $subtree = Import-TimingSpanTree -Path $childTempPath
-if ($null -ne $subtree) { <graft $subtree.Children under the part span> }
+if ($null -ne $subtree) {
+    <graft $subtree.Children under the part span>
+}
 ```
 
 ---
@@ -754,7 +825,8 @@ and a grafted subtree reporting more than its parent keeps the parent's children
 Write-TimingSpanReport -Tree $tree
 
 # Render just an imported child subtree.
-Write-TimingSpanReport -Tree (Import-TimingSpanTree -Path $childJson)
+Write-TimingSpanReport -Tree (
+    Import-TimingSpanTree -Path $childJson)
 ```
 
 ---
@@ -781,16 +853,33 @@ rewrite, and their behaviour is byte-for-byte the pre-generalisation surface.
 ```powershell
 Initialize-PhaseTimings -Phases @(
     'Acquire',
-    @{ Name = 'Post-provisioning'; SubSteps = @('cloud-init wait', 'files') }
+    @{
+        Name = 'Post-provisioning';
+        SubSteps = @(
+            'cloud-init wait',
+            'files') }
 )
-Invoke-WithPhaseTimer -Name 'Acquire' -Action { Start-VmAcquisition }
-Invoke-WithPhaseTimer -Name 'Post-provisioning' -Action {
-    Invoke-WithSubStepTimer -Parent 'Post-provisioning' -Name 'cloud-init wait' -Action { Wait-CloudInit }
-}
-Write-PhaseTimingReport               # called from an outer finally so it prints on failure too
-Export-PhaseTimingTreeIfRequested     # opt-in cross-process handoff: exports only when
-                                      # TIMING_TREE_OUTPUT_PATH is set (a parent E2E process
-                                      # then imports and grafts it); unset = console report only
+
+Invoke-WithPhaseTimer `
+    -Name 'Acquire' `
+    -Action { Start-VmAcquisition }
+
+Invoke-WithPhaseTimer `
+    -Name 'Post-provisioning' `
+    -Action {
+        Invoke-WithSubStepTimer `
+            -Parent 'Post-provisioning' `
+            -Name 'cloud-init wait' `
+            -Action { Wait-CloudInit }
+    }
+
+# called from an outer finally so it prints on failure too
+Write-PhaseTimingReport
+
+# opt-in cross-process handoff: exports only when
+# TIMING_TREE_OUTPUT_PATH is set (a parent E2E process
+# then imports and grafts it); unset = console report only
+Export-PhaseTimingTreeIfRequested
 ```
 
 ---
@@ -875,6 +964,10 @@ must be a sibling checkout (`..\Common-Automation`):
 Common-PowerShell/
 |- Common.PowerShell/
 |  |- Private/                          # Module-internal helpers (not exported); mirrors Public\ layout
+|  |  |- ModuleInstallation/            # The steps of Invoke-ModuleInstall
+|  |  |  |- Get-HighestInstalledModule.ps1
+|  |  |  |- Import-ModuleIntoGlobalScope.ps1
+|  |  |  `- Install-GalleryModule.ps1
 |  |  |- Retry/
 |  |  |  `- Assert-RetryStrategyShape.ps1
 |  |  `- Timing/                        # Timing-tree internals (node factory / mint / accumulate / skeleton walk / JSON map)
@@ -889,7 +982,8 @@ Common-PowerShell/
 |  |- Public/
 |  |  |- Assert-RequiredProperties.ps1
 |  |  |- ConvertTo-Array.ps1
-|  |  |- Invoke-ModuleInstall.ps1
+|  |  |- ModuleInstallation/
+|  |  |  `- Invoke-ModuleInstall.ps1
 |  |  |- Retry/                         # Retry family (loop + strategies)
 |  |  |  |- Invoke-WithRetry.ps1             # generic retry loop
 |  |  |  |- TransientErrorStrategies/       # ShouldRetry classifiers
@@ -919,7 +1013,7 @@ Common-PowerShell/
 |  |- Common.PowerShell.psm1        # Dot-sources Public\ (recursively); exports Public functions
 |  `- Common.PowerShell.psd1        # Module manifest (version, GUID, exports)
 |- Tests/                               # One .Tests.ps1 per function, in a tree that mirrors the code's
-|  |- *.Tests.ps1, Retry/, Timing/      #   Mirrors Common.PowerShell\Public\
+|  |- *.Tests.ps1, ModuleInstallation/, Retry/, Timing/  #   Mirrors Common.PowerShell\Public\
 |  |- actions/                          #   Mirrors .github\actions\: one folder per action, lib\ for shared functions
 |  |  `- Fixtures/                      #     What several of those suites share
 |  |- scripts/                          #   Mirrors scripts\
