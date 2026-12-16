@@ -13,27 +13,52 @@ BeforeAll {
     }
 
     . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-ContainerRunContract.ps1'))
-    . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Install-ManifestRequiredModule.ps1'))
 
-    # The install's retry loop and its single attempt, from this action's own module sources.
+    # The installer, with the retry loop and single attempt it calls
+    # from this action's own module sources.
     #
-    # Dot-sourced rather than imported: the tested module may require a released Common.PowerShell,
-    # and two loaded copies would make its commands resolve by load order.
+    # Loaded into a module of its own, which exposes the installer alone.
+    #
+    # It stays loaded:
+    # Install-Module loads PowerShellGet inside it,
+    # and removing it would take PowerShellGet down mid-run.
+    #
+    # Loaded into this scope, the sources' functions would hide the tested module's own,
+    # when that module is Common.PowerShell.
+    #
+    # Imported as Common.PowerShell, they would sit beside the released copy
+    # the tested module may require, and its commands would resolve by load order.
     #
     $commonPowerShellRoot = (Get-ContainerRunContract).CommonPowerShellPath
 
-    $installFunctionFiles = @(
-        'Private/ModuleInstallation/Invoke-ModuleInstallAttempt.ps1'
-        'Private/Retry/Assert-RetryStrategyShape.ps1'
-        'Public/Retry/BackoffStrategies/New-ExponentialBackoffStrategy.ps1'
-        'Public/Retry/Invoke-WithRetry.ps1'
-        'Public/Retry/TransientErrorStrategies/New-TransientNetworkRetryStrategy.ps1'
-        'Public/Retry/TransientErrorStrategies/New-TransientPowerShellModuleInstallRetryStrategy.ps1'
+    $installerFiles = @(
+        [IO.Path]::Combine($PSScriptRoot, 'lib', 'Install-ManifestRequiredModule.ps1')
+
+        foreach ($sourceFile in @(
+                'Private/ModuleInstallation/Invoke-ModuleInstallAttempt.ps1'
+                'Private/Retry/Assert-RetryStrategyShape.ps1'
+                'Public/Retry/BackoffStrategies/New-ExponentialBackoffStrategy.ps1'
+                'Public/Retry/Invoke-WithRetry.ps1'
+                'Public/Retry/TransientErrorStrategies/New-TransientNetworkRetryStrategy.ps1'
+                'Public/Retry/TransientErrorStrategies/New-TransientPowerShellModuleInstallRetryStrategy.ps1'
+            )) {
+
+            [IO.Path]::Combine($commonPowerShellRoot, $sourceFile)
+        }
     )
 
-    foreach ($installFunctionFile in $installFunctionFiles) {
-        . ([IO.Path]::Combine($commonPowerShellRoot, $installFunctionFile))
-    }
+    $null = New-Module `
+        -Name 'ManifestRequiredModuleInstaller' `
+        -ArgumentList (, $installerFiles) `
+        -ScriptBlock {
+            param([string[]] $Files)
+
+            foreach ($file in $Files) {
+                . $file
+            }
+
+            Export-ModuleMember -Function 'Install-ManifestRequiredModule'
+        }
 
     $psd1Path = `
         Get-ChildItem `
