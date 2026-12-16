@@ -12,16 +12,23 @@ history and the tag list.
 
 ## [Unreleased]
 
+## [9.3.1] - 2026-12-16
+
 ### Changed
 
-- `Invoke-ModuleInstall(String, Version)` names the outdated copy in its install line, such as "(installed: 0.9.0)",
+- `Invoke-ModuleInstall(String, Version)`
+  names the outdated copy in its install line,
+  such as "(installed: 0.9.0)",
   so the line tells an upgrade from a first install.
-- `Invoke-ModuleInstall(String, Version)` logs the loaded copies it unloads and the version it loads in their place.
+- `Invoke-ModuleInstall(String, Version)`
+  logs the loaded copies it unloads and the version it loads in their place.
 
 ### Fixed
 
-- `Invoke-ModuleInstall` now imports the module into the caller's scope even when the right version is already loaded.
-  A module another module pulled in through `RequiredModules` was loaded only in Common.PowerShell's session state,
+- `Invoke-ModuleInstall(String, Version)`
+  now imports the module into the caller's scope even when the right version is already loaded.
+  A module another module pulled in through `RequiredModules` was loaded
+  only in Common.PowerShell's session state,
   so the call skipped the import and left the caller relying on command auto-loading.
 
 ## [9.3.0] - 2026-07-07

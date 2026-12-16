@@ -171,7 +171,7 @@ $_common = Get-Module `
     Select-Object -First 1
 
 if (-not $_common `
-        -or $_common.Version -lt [Version]'9.3.0') {
+        -or $_common.Version -lt [Version]'9.3.1') {
 
     Install-Module Common.PowerShell `
         -Scope CurrentUser `
