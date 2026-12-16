@@ -12,7 +12,28 @@ BeforeAll {
         throw 'MODULE_TESTS_ROOT env var is not set. This file must be run via Run-IntegrationTests.ps1.'
     }
 
+    . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Get-ContainerRunContract.ps1'))
     . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'Install-ManifestRequiredModule.ps1'))
+
+    # The install's retry loop and its single attempt, from this action's own module sources.
+    #
+    # Dot-sourced rather than imported: the tested module may require a released Common.PowerShell,
+    # and two loaded copies would make its commands resolve by load order.
+    #
+    $commonPowerShellRoot = (Get-ContainerRunContract).CommonPowerShellPath
+
+    $installFunctionFiles = @(
+        'Private/ModuleInstallation/Invoke-ModuleInstallAttempt.ps1'
+        'Private/Retry/Assert-RetryStrategyShape.ps1'
+        'Public/Retry/BackoffStrategies/New-ExponentialBackoffStrategy.ps1'
+        'Public/Retry/Invoke-WithRetry.ps1'
+        'Public/Retry/TransientErrorStrategies/New-TransientNetworkRetryStrategy.ps1'
+        'Public/Retry/TransientErrorStrategies/New-TransientPowerShellModuleInstallRetryStrategy.ps1'
+    )
+
+    foreach ($installFunctionFile in $installFunctionFiles) {
+        . ([IO.Path]::Combine($commonPowerShellRoot, $installFunctionFile))
+    }
 
     $psd1Path = `
         Get-ChildItem `

@@ -5,43 +5,58 @@ BeforeAll {
 
 Describe 'Get-ContainerRunContract' {
 
-    BeforeAll {
-
-        $Script:Contract = Get-ContainerRunContract
-    }
-
     It 'gives every mount an absolute container path' {
 
-        $mountPaths = @(
-            $Script:Contract.RepoPath
-            $Script:Contract.SharedTestsPath
-            $Script:Contract.ActionsLibPath
-            $Script:Contract.ModulesPath
+        # ARRANGE
+
+        # ACT
+        $actualContract = Get-ContainerRunContract
+
+        # ASSERT
+        $actualMountPaths = @(
+            $actualContract.RepoPath
+            $actualContract.SharedTestsPath
+            $actualContract.ActionsLibPath
+            $actualContract.ModulesPath
+            $actualContract.CommonPowerShellPath
         )
 
-        $mountPaths | Should -Match '^/[^/]'
+        $actualMountPaths | Should -Match '^/[^/]'
     }
 
     It 'gives every mount a path of its own, so no mount hides another' {
 
-        $mountPaths = @(
-            $Script:Contract.RepoPath
-            $Script:Contract.SharedTestsPath
-            $Script:Contract.ActionsLibPath
-            $Script:Contract.ModulesPath
+        # ARRANGE
+
+        # ACT
+        $actualContract = Get-ContainerRunContract
+
+        # ASSERT
+        $actualMountPaths = @(
+            $actualContract.RepoPath
+            $actualContract.SharedTestsPath
+            $actualContract.ActionsLibPath
+            $actualContract.ModulesPath
+            $actualContract.CommonPowerShellPath
         )
 
-        ($mountPaths |
+        ($actualMountPaths |
             Sort-Object -Unique).
             Count |
-            Should -Be $mountPaths.Count
+            Should -Be $actualMountPaths.Count
     }
 
     It 'tells failed tests apart from a run that could not happen' {
 
-        $Script:Contract.
+        # ARRANGE
+
+        # ACT
+        $actualContract = Get-ContainerRunContract
+
+        # ASSERT
+        $actualContract.
             TestsFailedExitCode |
-            Should -Not -Be $Script:Contract.CouldNotRunExitCode
+            Should -Not -Be $actualContract.CouldNotRunExitCode
     }
 
     # 0 is a pass,
@@ -49,11 +64,17 @@ Describe 'Get-ContainerRunContract' {
     # neither may stand for failed tests.
     It 'keeps both exit codes clear of 0 and 1' {
 
-        $Script:Contract.
+        # ARRANGE
+
+        # ACT
+        $actualContract = Get-ContainerRunContract
+
+        # ASSERT
+        $actualContract.
             TestsFailedExitCode |
             Should -BeGreaterThan 1
 
-        $Script:Contract.
+        $actualContract.
             CouldNotRunExitCode |
             Should -BeGreaterThan 1
     }

@@ -85,6 +85,12 @@ $ErrorActionPreference = 'Stop'
 #
 . "$PSScriptRoot\Private\Retry\Assert-RetryStrategyShape.ps1"
 
+# The steps of Invoke-ModuleInstall: find, install, load.
+. "$PSScriptRoot\Private\ModuleInstallation\Get-HighestInstalledModule.ps1"
+. "$PSScriptRoot\Private\ModuleInstallation\Import-ModuleIntoGlobalScope.ps1"
+. "$PSScriptRoot\Private\ModuleInstallation\Install-GalleryModule.ps1"
+. "$PSScriptRoot\Private\ModuleInstallation\Invoke-ModuleInstallAttempt.ps1"
+
 # Timing-tree internals - the single node-mint / accumulate / skeleton-walk
 # implementations shared by the Public\Timing\ verbs.
 #
@@ -102,8 +108,10 @@ $ErrorActionPreference = 'Stop'
 # Top-level utilities (no domain grouping yet).
 . "$PSScriptRoot\Public\Assert-RequiredProperties.ps1"
 . "$PSScriptRoot\Public\ConvertTo-Array.ps1"
-. "$PSScriptRoot\Public\Invoke-ModuleInstall.ps1"
 . "$PSScriptRoot\Public\Limit-RetainedItem.ps1"
+
+# Module installation.
+. "$PSScriptRoot\Public\ModuleInstallation\Invoke-ModuleInstall.ps1"
 
 # Retry primitives - grouped because they form a self-contained family
 # (loop + predicate strategies + backoff strategies).

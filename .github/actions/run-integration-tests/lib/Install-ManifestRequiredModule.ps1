@@ -10,7 +10,12 @@
 #   nothing until the manifest does.
 #
 #   A gallery that does not answer is the usual reason an install fails,
-#   so a failed install is tried again, waiting longer each time.
+#   so a transient failure is tried again, waiting longer each time.
+#
+#   A permanent one, such as a misspelt name, fails at once.
+#
+#   Depends on Common.PowerShell's Invoke-WithRetry, its strategy factories and Invoke-ModuleInstallAttempt
+#   being dot-sourced into the same scope.
 #
 function Install-ManifestRequiredModule {
 
@@ -18,8 +23,8 @@ function Install-ManifestRequiredModule {
         [object] $Requirement
     )
 
-    $maximumAttempts = 3
-    $firstDelaySeconds = 5
+    $maxAttempts = 3
+    $initialDelaySeconds = 5
 
     $isBareName = $Requirement -is [string]
 
@@ -79,37 +84,30 @@ function Install-ManifestRequiredModule {
 
     Write-Host "Installing $name $versionText from PSGallery ..."
 
-    $delaySeconds = $firstDelaySeconds
+    $installParameters = @{
+        Name = $name
+        Scope = 'CurrentUser'
+        Force = $true
 
-    for ($attempt = 1;
-            $attempt -le $maximumAttempts;
-            $attempt++) {
+        # A module re-signed by another publisher would otherwise refuse to install beside an older copy.
+        SkipPublisherCheck = $true
+    }
 
-        try {
-            # SkipPublisherCheck: a module re-signed by another publisher would
-            # otherwise refuse to install beside an older copy.
-            Install-Module `
-                -Name $name `
-                @versionArguments `
-                -Scope CurrentUser `
-                -Force `
-                -SkipPublisherCheck `
-                -ErrorAction Stop
+    $installParameters += $versionArguments
 
-            return
-        }
-        catch {
-
-            if ($attempt -eq $maximumAttempts) {
-                throw "Installing $name failed after $maximumAttempts tries: $($_.Exception.Message)"
-            }
-
-            Write-Warning (
-                "Installing $name failed (try $attempt of $maximumAttempts): " +
-                "$($_.Exception.Message). Trying again in $delaySeconds s.")
-
-            Start-Sleep -Seconds $delaySeconds
-            $delaySeconds *= 2
-        }
+    try {
+        Invoke-WithRetry `
+            -OperationName "Installing $name" `
+            -RetryStrategy @(
+                (New-TransientPowerShellModuleInstallRetryStrategy),
+                (New-TransientNetworkRetryStrategy)
+            ) `
+            -BackoffStrategy (New-ExponentialBackoffStrategy -InitialDelaySeconds $initialDelaySeconds) `
+            -MaxAttempts $maxAttempts `
+            -ScriptBlock {
+                Invoke-ModuleInstallAttempt -InstallParameters $installParameters }
+    }
+    catch {
+        throw "Installing $name failed: $($_.Exception.Message)"
     }
 }

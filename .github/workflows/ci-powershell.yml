@@ -279,6 +279,11 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
 
       # See the header for why this repo stages its own composites too.
+      #
+      # Common.PowerShell comes along here:
+      # run-integration-tests mounts it into each container,
+      # where the shared exports test installs the tested module's dependencies through its retry loop.
+      #
       - name: Stage Common-PowerShell composites
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -287,7 +292,9 @@ jobs:
             ${{ github.repository == 'Klark-Morrigan/Common-PowerShell'
             && github.sha || 'master' }}
           path: .powershell-common
-          sparse-checkout: .github/actions
+          sparse-checkout: |
+            .github/actions
+            Common.PowerShell
           sparse-checkout-cone-mode: false
 
       # Same bootstrap check as the unit job -

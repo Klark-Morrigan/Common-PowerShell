@@ -25,6 +25,10 @@ function Get-ContainerRunContract {
         # Modules the host has installed, so a container downloads nothing.
         ModulesPath = '/host-modules'
 
+        # This action's own Common.PowerShell sources:
+        # the retry loop the shared test installs the tested module's dependencies through.
+        CommonPowerShellPath = '/common-powershell'
+
         # Not 1: PowerShell itself exits 1 on an error nothing caught,
         # which must not read as failed tests.
         TestsFailedExitCode = 3

@@ -12,6 +12,12 @@ history and the tag list.
 
 ## [Unreleased]
 
+### Changed
+
+- `Invoke-ModuleInstall(String, Version)` names the outdated copy in its install line, such as "(installed: 0.9.0)",
+  so the line tells an upgrade from a first install.
+- `Invoke-ModuleInstall(String, Version)` logs the loaded copies it unloads and the version it loads in their place.
+
 ### Fixed
 
 - `Invoke-ModuleInstall` now imports the module into the caller's scope even when the right version is already loaded.

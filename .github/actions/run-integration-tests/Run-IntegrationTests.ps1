@@ -174,10 +174,14 @@ if ($runs.Count -eq 0) {
 
 $pester = Install-RequiredPester
 
+# This action's own copy of the module, whichever repo is under test.
+$commonPowerShellDir = [IO.Path]::Combine($PSScriptRoot, '..', '..', '..', 'Common.PowerShell')
+
 $mounts = New-ContainerMounts `
     -RepoRoot $resolvedRoot `
     -SharedTestsDir (Resolve-Path $PSScriptRoot).Path `
     -ActionsLibDir (Resolve-Path $sharedLibDir).Path `
+    -CommonPowerShellDir (Resolve-Path $commonPowerShellDir).Path `
     -Pester $pester
 
 # What every container shares, first: the place to look when a file could not run.
